@@ -46,7 +46,7 @@ def train_mlp_oof(F, y, fold, inner):
         tf.keras.utils.set_random_seed(42 + k)
         te, tr, va = fold == k, (fold != k) & ~inner, (fold != k) & inner
         scaler = V4Scaler().fit(pd.DataFrame(F[tr], columns=cols))
-        X = lambda m: scaler.transform(pd.DataFrame(F[m], columns=cols))
+        X = lambda m, scaler=scaler: scaler.transform(pd.DataFrame(F[m], columns=cols))
         mlp = build_mlp(F.shape[1])
         mlp.fit(X(tr), y[tr], validation_data=(X(va), y[va]), epochs=30, batch_size=4096,
                 class_weight={0: 1.0, 1: 5.0}, verbose=0,
