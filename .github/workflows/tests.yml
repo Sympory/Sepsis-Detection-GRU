@@ -1,0 +1,45 @@
+# Her push ve Pull Request'te testleri çalıştırır.
+# Yerelde aynı komut:  py -3.10 -m pytest
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Aynı dal için yeni bir push gelirse eski çalıştırma iptal edilir
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (Python 3.10)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      TF_CPP_MIN_LOG_LEVEL: "3"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"   # TensorFlow 2.10'un desteklediği son sürüm
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements-ci.txt
+
+      - name: Kod kalitesi (ruff)
+        run: python -m ruff check .
+
+      - name: Hızlı testler (model yüklemeden)
+        run: python -m pytest -m "not model" -q
+
+      - name: Model testleri (uçtan uca API)
+        run: python -m pytest -m model -q

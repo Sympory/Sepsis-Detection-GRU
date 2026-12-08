@@ -1,0 +1,39 @@
+# Kod kalitesi: ruff (lint). Çalıştırma:  py -3.10 -m ruff check
+[tool.ruff]
+target-version = "py310"
+line-length = 140
+# Aktif uygulamanın parçası olmayan, geçmiş için saklanan kodlar denetlenmez
+extend-exclude = [
+    "legacy",
+    "Sepsis_MATLAB_Project",
+    "database",                          # eski PostgreSQL taslağı
+    "evaluate_model.py",                 # v23 dönemi betikleri
+    "prepare_sequence_dataset_v23.py",
+    "build",
+]
+
+[tool.ruff.lint]
+# E/W: pycodestyle · F: pyflakes (kullanılmayan import, tanımsız ad) · I: import sırası · B: olası hata kalıpları
+select = ["E", "W", "F", "I", "B"]
+ignore = [
+    "E731",   # kısa lambda atamaları (ör. feval = lambda …) bilinçli
+    "E741",   # matematiksel kısa adlar (l, I) eğitim betiklerinde kullanılıyor
+    "B905",   # zip(strict=…): eşlenen dizilerin uzunluğu çağrı yerinde zaten aynı
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Eğitim ve deney betikleri: lightgbm'in TensorFlow'dan ÖNCE yüklenmesi ve sys.path ayarı gerektiği için
+# modül başı dışındaki import'lar bilinçli (Windows'ta OpenMP/DLL çakışması)
+# Bu dosyalarda import SIRASI da işlevseldir (I001 kapalı): otomatik sıralama lightgbm'i öne almayı bozar.
+"scripts/**" = ["E402", "I001"]
+"tests/conftest.py" = ["E402", "I001"]
+"deploy/**" = ["E402", "I001"]
+"sistem_kontrol.py" = ["E402", "I001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "config", "db", "security", "ml_service", "features", "features_v4", "features_v5",
+                     "gbm_numpy", "explain", "reliability", "olcek", "lab", "deney", "train_hybrid", "train_v3",
+                     "fit_calibration", "evaluate_clinical", "demo_hastalari", "conftest"]
+
+[tool.ruff.format]
+quote-style = "single"
