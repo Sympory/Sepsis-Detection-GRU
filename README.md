@@ -2,6 +2,7 @@
 
 <div align="center">
 
+[![Testler](https://github.com/Sympory/Sepsis-Detection-GRU/actions/workflows/tests.yml/badge.svg)](https://github.com/Sympory/Sepsis-Detection-GRU/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.10-blue.svg)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10-orange.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.1-green.svg)
@@ -306,16 +307,93 @@ kullanıcı, rol, IP ve ilgili hasta tutulur. Kayıtlar **SQL tetikleyicileriyle
 
 ## 🗄️ Veritabanı (SQLite, normalize)
 
-```
-users ──< sessions
-  │
-  ├──< audit_logs                (UPDATE/DELETE tetikleyiciyle engelli)
-  │
-patients ──< observations ──< measurements     (her ölçüm ayrı satır)
-   │              │
-   │              └──── predictions            (1–1: skor, risk, güvenilirlik, model sürümü)
-   ├──< alarms                                 (onaylayan, zaman, klinik not)
-   └──── outcomes                              (1–1: doktorun işaretlediği sepsis sonucu)
+Şema **9 tablo ve 1 görünümden** oluşur (`db.py`, şema sürümü 3). Aşağıdaki diyagram tabloları, anahtarları ve
+ilişkileri gösterir; `audit_logs.patient_id` bilerek yabancı anahtar değildir (hasta silinse de kayıt kalır).
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : "oturum açar"
+    users ||--o{ audit_logs : "işlem yapar"
+    users ||--o{ patients : "kabul eder / taburcu eder"
+    users ||--o{ observations : "değer girer"
+    users ||--o{ alarms : "onaylar"
+    users ||--o{ outcomes : "etiketler"
+    patients ||--o{ observations : "saatlik kayıt"
+    patients ||--o{ alarms : "uyarı"
+    patients ||--o| outcomes : "gerçek sonuç"
+    observations ||--o{ measurements : "ölçüm"
+    observations ||--o| predictions : "tahmin"
+    observations ||--o{ alarms : "tetikler"
+
+    users {
+        int id PK
+        text username UK
+        text password_hash
+        text role "admin, doctor, nurse"
+        int is_active
+        int failed_login_attempts
+        text locked_until
+    }
+    sessions {
+        text token_hash PK "SHA-256"
+        int user_id FK
+        text last_activity
+    }
+    audit_logs {
+        int id PK
+        text timestamp
+        int user_id FK
+        text action
+        int patient_id "FK değil"
+        text details "JSON"
+        int success
+    }
+    patients {
+        int id PK
+        text patient_id UK "protokol no"
+        text name
+        int age
+        text gender
+        text status "active, discharged"
+        int discharged_by FK
+        int created_by FK
+    }
+    observations {
+        int id PK
+        int patient_id FK
+        int hour "UNIQUE(patient_id, hour)"
+        int entered_by FK
+        text entered_at
+    }
+    measurements {
+        int observation_id PK, FK
+        text variable PK "HR, Temp, Lactate…"
+        real value
+    }
+    predictions {
+        int id PK
+        int observation_id FK, UK
+        text model_version
+        real score
+        real calibrated_probability
+        text risk_level
+        real reliability
+    }
+    alarms {
+        int id PK
+        int patient_id FK
+        int observation_id FK
+        text status "open, acknowledged"
+        int acknowledged_by FK
+        text acknowledged_at
+        text note
+    }
+    outcomes {
+        int patient_id PK, FK
+        text sepsis "yes, no, unknown"
+        int onset_hour
+        int labeled_by FK
+    }
 ```
 
 | Tablo | İçerik | Kısıtlar |
@@ -329,6 +407,7 @@ patients ──< observations ──< measurements     (her ölçüm ayrı satı
 | `alarms` | Yüksek risk uyarıları | `status` CHECK (open/acknowledged), `acknowledged_by` → users |
 | `outcomes` | Gerçek sonuç (veri seti etiketi) | PK = FK → patients (1–1), `sepsis` CHECK (yes/no/unknown) |
 | `audit_logs` | Denetim kaydı | değiştirilemez |
+| `v_patient_latest` (görünüm) | Her hastanın son saatlik kaydı ve tahmini | hasta listesinin tek sorguyla gelmesi için |
 
 - Yabancı anahtarlar açık: hasta kalıcı silinince ölçümleri, tahminleri ve alarmları CASCADE ile silinir; denetim kaydı kalır.
 - Eski sürümün veritabanı (`hourly_data`, ölçümler JSON metin) ilk açılışta **otomatik yedeklenip** yeni şemaya taşınır.
@@ -416,6 +495,9 @@ py -3.10 -m pytest                    # tüm testler (model dahil)
 py -3.10 -m pytest -m "not model"     # modelsiz hızlı testler
 sistem_kontrol.bat                    # sunum öncesi uçtan uca kontrol
 ```
+
+Testler her push ve Pull Request'te **GitHub Actions** ile otomatik çalışır (`.github/workflows/tests.yml`,
+bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalıştırmanın sonucunu gösterir.
 
 | Dosya | Ne test ediliyor |
 |-------|------------------|

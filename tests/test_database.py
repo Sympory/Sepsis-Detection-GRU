@@ -20,6 +20,24 @@ def test_all_tables_exist(fresh_db):
             'alarms', 'outcomes', 'audit_logs'} <= tables
 
 
+def test_readme_matches_schema(fresh_db):
+    """README'deki tablo/görünüm sayısı ve ER diyagramı gerçek şemayla aynı olmalı."""
+    import os
+    conn = fresh_db.connect()
+    rows = conn.execute("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') "
+                        "AND name NOT LIKE 'sqlite_%'").fetchall()
+    conn.close()
+    tables = sorted(r[1] for r in rows if r[0] == 'table')
+    views = sorted(r[1] for r in rows if r[0] == 'view')
+    readme = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'README.md'), encoding='utf-8').read()
+    assert f'{len(tables)} tablo ve {len(views)} görünümden' in readme
+    diagram = readme.split('```mermaid', 1)[1].split('```', 1)[0]
+    for name in tables:
+        assert f'\n    {name} {{' in diagram, f'ER diyagramında {name} tablosu yok'
+    for name in views:
+        assert f'`{name}`' in readme
+
+
 @pytest.mark.parametrize('kw', [{'age': 150}, {'age': -1}, {'gender': 'X'}, {'status': 'deleted'}])
 def test_patient_check_constraints(fresh_db, kw):
     conn = fresh_db.connect()
