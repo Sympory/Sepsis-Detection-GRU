@@ -2,6 +2,7 @@
 
 <div align="center">
 
+[![Testler](https://github.com/Sympory/Sepsis-Detection-GRU/actions/workflows/tests.yml/badge.svg)](https://github.com/Sympory/Sepsis-Detection-GRU/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.10-blue.svg)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.10-orange.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.1-green.svg)
@@ -416,6 +417,9 @@ py -3.10 -m pytest                    # tüm testler (model dahil)
 py -3.10 -m pytest -m "not model"     # modelsiz hızlı testler
 sistem_kontrol.bat                    # sunum öncesi uçtan uca kontrol
 ```
+
+Testler her push ve Pull Request'te **GitHub Actions** ile otomatik çalışır (`.github/workflows/tests.yml`,
+bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalıştırmanın sonucunu gösterir.
 
 | Dosya | Ne test ediliyor |
 |-------|------------------|
