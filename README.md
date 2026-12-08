@@ -418,7 +418,10 @@ py -3.10 -m pytest -m "not model"     # modelsiz hızlı testler
 sistem_kontrol.bat                    # sunum öncesi uçtan uca kontrol
 ```
 
-Testler her push ve Pull Request'te **GitHub Actions** ile otomatik çalışır (`.github/workflows/tests.yml`,
+Kod kalitesi **ruff** ile denetlenir (kurallar `pyproject.toml`'da): kullanılmayan import, tanımsız ad, olası hata
+kalıpları ve import sırası. Yerelde izlenen dosyalar için: `py -3.10 -m ruff check (git ls-files '*.py')` (PowerShell).
+
+Testler ve kod kalitesi denetimi her push ve Pull Request'te **GitHub Actions** ile otomatik çalışır (`.github/workflows/tests.yml`,
 bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalıştırmanın sonucunu gösterir.
 
 | Dosya | Ne test ediliyor |

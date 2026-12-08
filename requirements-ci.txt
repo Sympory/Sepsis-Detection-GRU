@@ -1,7 +1,7 @@
 # Otomatik testler (GitHub Actions, Linux, Python 3.10) için bağımlılıklar.
 # Uygulama bağımlılıkları requirements.txt ile aynı sürümlerdedir; fark:
 #   - tensorflow yerine tensorflow-cpu (CI makinesinde GPU yok, indirme daha küçük)
-#   - pytest eklenir
+#   - pytest ve ruff (kod kalitesi) eklenir
 
 tensorflow-cpu==2.10.0
 numpy==1.26.4
@@ -12,3 +12,4 @@ flask-cors==6.0.1
 matplotlib==3.10.9
 
 pytest==9.1.1
+ruff==0.17.6
