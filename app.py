@@ -7,6 +7,7 @@ Katmanlar:
     security.py    → giriş, oturum, rol bazlı yetki
     db.py          → SQLite şeması, taşıma, sorgular, denetim kaydı
     ml_service.py  → model, tahmin, güvenilirlik
+    notifications.py → anlık alarm akışı (SSE)
 
 Roller: Yönetici (admin), Doktor (doctor), Hemşire (nurse). İzinler security.PERMISSIONS'ta.
 """
@@ -21,6 +22,7 @@ from werkzeug.exceptions import HTTPException
 
 import db
 import ml_service as ml
+import notifications
 import security
 from config import FEATURE_SET, HOST, MODEL_INFO, OPTIMAL_THRESHOLD, PORT
 from features import feature_names
@@ -28,6 +30,7 @@ from reliability import normalize_inputs
 from security import require
 
 app = Flask(__name__, static_folder=None)
+app.register_blueprint(notifications.bp)
 MODEL_VERSION = f"{FEATURE_SET} · {MODEL_INFO.get('version', '')}"
 
 # Yalnızca arayüz dosyaları servis edilir; proje klasöründeki diğer dosyalar
