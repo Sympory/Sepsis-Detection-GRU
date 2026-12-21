@@ -157,6 +157,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadAlarms();
     loadModelInfo();
     setInterval(() => { loadPatients(); loadAlarms(); }, 60000);
+    connectEvents();
+    renderNotifyToggle();
 
     document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => {
         if (e.target === m) m.hidden = true;
@@ -406,6 +408,71 @@ async function loadAlarms() {
     } catch (e) {
         console.error(e);
     }
+}
+
+// ===================== CANLI BİLDİRİM (SSE) =====================
+// Alarm açılınca ya da onaylanınca sunucu /api/events üzerinden hemen haber verir. Bağlantı koparsa EventSource
+// kendisi yeniden bağlanır ve kaçan olaylar gelir. Dakikalık yenileme yedek olarak sürer.
+function connectEvents() {
+    if (!window.EventSource) return;
+    const source = new EventSource(API_BASE + '/api/events');
+    source.addEventListener('alarm.raised', e => onAlarmEvent(JSON.parse(e.data)));
+    source.addEventListener('alarm.acknowledge', e => onAlarmEvent(JSON.parse(e.data)));
+    source.addEventListener('session-ended', () => {
+        source.close();
+        window.location.href = '/login?expired=1';
+    });
+}
+
+function onAlarmEvent(ev) {
+    loadAlarms();
+    loadPatients();
+    if (ev.action === 'alarm.raised') {
+        showToast(`Yeni alarm: ${ev.patient_name} — ${ev.risk_level} (${pct(ev.score)})`, 'error');
+        if (can('alarms.acknowledge')) notifyDesktop('Yeni sepsis alarmı', `Hasta ${ev.patient_code}: ${ev.risk_level}`, ev);
+    } else {
+        showToast(`Alarm onaylandı: ${ev.patient_name} — ${ev.actor_name || ''}: ${ev.note || ''}`, 'success');
+        if (currentUser.role === 'nurse') notifyDesktop('Alarm onaylandı', `Hasta ${ev.patient_code}: doktor notu eklendi`, ev);
+        // Açık hasta sayfasındaki alarm bandını güncelle; yarım kalmış form girişine dokunma
+        if (currentPatientId === ev.patient_pk) refreshPatientAlarm(ev.patient_pk);
+    }
+}
+
+async function refreshPatientAlarm(patientPk) {
+    try {
+        const d = await api(`/api/patients/${patientPk}`);
+        if (currentPatientId === patientPk) renderPatientAlarm(d.open_alarm, d.last_acknowledged_alarm);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// Masaüstü bildirimi kilit ekranında görünebilir: hasta adı ve klinik not yerine yalnızca protokol no yazılır.
+function notifyDesktop(title, body, ev) {
+    if (!notificationsOn() || !document.hidden) return;
+    const n = new Notification(title, { body, tag: `alarm-${ev.alarm_id}-${ev.action}` });
+    n.onclick = () => { window.focus(); openPatient(ev.patient_pk); n.close(); };
+}
+
+function notificationsOn() {
+    let muted = false;
+    try { muted = localStorage.getItem('sepsis-notify') === 'off'; } catch (e) { }
+    return 'Notification' in window && Notification.permission === 'granted' && !muted;
+}
+
+function renderNotifyToggle() {
+    const btn = document.getElementById('notify-toggle');
+    btn.hidden = !('Notification' in window) || !(can('alarms.acknowledge') || currentUser.role === 'nurse');
+    const denied = !btn.hidden && Notification.permission === 'denied';
+    btn.disabled = denied;
+    btn.textContent = denied ? 'Bildirimler tarayıcıda engelli' : notificationsOn() ? 'Masaüstü bildirimlerini kapat' : 'Masaüstü bildirimlerini aç';
+}
+
+async function toggleNotifications() {
+    const turnOn = !notificationsOn();
+    if (turnOn && Notification.permission === 'default') await Notification.requestPermission();
+    try { localStorage.setItem('sepsis-notify', turnOn ? 'on' : 'off'); } catch (e) { }
+    renderNotifyToggle();
 }
 
 function setAlarmStatus(status) {
