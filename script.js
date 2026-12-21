@@ -228,6 +228,8 @@ const VIEW_TITLES = {
     'patients': ['Hastalar', 'Yatan hastalar ve arşiv'],
     'patient-detail': ['Hasta', 'Saatlik veri girişi, risk ve güvenilirlik'],
     'alerts': ['Alarmlar', 'Yüksek risk uyarıları ve doktor onayı'],
+    'handover': ['Vardiya devri', 'Bu vardiyada kim, hangi hastaya, ne zaman değer girdi'],
+    'shift-settings': ['Vardiya saatleri', 'Vardiya adları, başlangıç ve bitiş saatleri'],
     'model-info': ['Model & Güvenilirlik', 'Aktif modelin ölçülmüş performansı ve kalibrasyonu'],
     'users': ['Kullanıcılar', 'Hesaplar, roller ve erişim'],
     'audit': ['Denetim kayıtları', 'Sistemde kim, ne zaman, ne yaptı'],
@@ -246,6 +248,8 @@ function switchView(name) {
     if (name === 'audit') loadAudit();
     if (name === 'database') loadDatabase();
     if (name === 'alerts') loadAlarms();
+    if (name === 'handover') loadHandover();
+    if (name === 'shift-settings') loadShiftSettings();
 }
 
 // ===================== HELPERS =====================
@@ -612,6 +616,7 @@ const ACTION_LABELS = {
     'patient.delete': 'Hastayı kalıcı sildi', 'observation.create': 'Saatlik veri girdi', 'observation.update': 'Saatlik veriyi güncelledi',
     'patient.outcome': 'Sonucu güncelledi', 'dataset.export': 'Veri setini dışa aktardı',
     'alarm.raised': 'Alarm açıldı', 'alarm.acknowledge': 'Alarmı onayladı', 'user.create': 'Kullanıcı ekledi',
+    'shift.update': 'Vardiya saatlerini değiştirdi',
     'user.update': 'Kullanıcıyı güncelledi', 'users.demo_created': 'Demo hesapları oluşturuldu', 'db.migrate': 'Veritabanı taşındı',
 };
 
@@ -1253,6 +1258,112 @@ async function submitPassword(event) {
     }
 }
 
+// ===================== VARDİYA DEVRİ =====================
+let shiftList = [];
+
+async function loadHandover(selected = false) {
+    const body = document.getElementById('handover-body');
+    const dateInput = document.getElementById('handover-date');
+    const shiftSelect = document.getElementById('handover-shift');
+    try {
+        shiftList = (await api('/api/shifts')).shifts;
+        const query = selected ? `?date=${encodeURIComponent(dateInput.value)}&shift=${encodeURIComponent(shiftSelect.value)}` : '';
+        const d = await api('/api/shifts/handover' + query);
+        shiftSelect.innerHTML = shiftList.map(s =>
+            `<option value="${s.id}" ${s.id === d.shift.id ? 'selected' : ''}>${escapeHtml(s.name)} (${s.start_time}–${s.end_time})</option>`).join('');
+        dateInput.value = d.shift.date;
+        document.getElementById('handover-range').textContent =
+            `${formatDateTime(d.shift.start_at)} – ${formatDateTime(d.shift.end_at)}${d.shift.is_current ? ' · sürüyor' : ''}`;
+        body.innerHTML = renderHandover(d);
+    } catch (e) {
+        document.getElementById('handover-range').textContent = '';
+        body.innerHTML = `<div class="card"><div class="empty"><h3>Özet gösterilemiyor</h3><p>${escapeHtml(errorText(e))}</p></div></div>`;
+    }
+}
+
+function renderHandover(d) {
+    const s = d.summary;
+    const stat = (label, value, cls = '') => `<div class="stat ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>`;
+    return `
+        <div class="stats">
+            ${stat('Hasta', s.patients)}
+            ${stat('Açık alarm', s.open_alarms, s.open_alarms ? 'stat-danger' : '')}
+            ${stat('Bu vardiyada ölçüm girilmeyen', s.without_entry, s.without_entry ? 'stat-warn' : '')}
+            ${stat('Girilen kayıt', s.entries)}
+        </div>
+        <div class="card">
+            <div class="card-head"><h2>Hastalar</h2><span class="legend-note">Açık alarmı ve riski yüksek olan üstte</span></div>
+            ${d.patients.length ? `<div class="table-wrap"><table class="table handover-table">
+                <thead><tr><th>Hasta</th><th>Risk (önceki → son)</th><th>Girilen değerler</th><th>Alarm ve doktor notu</th></tr></thead>
+                <tbody>${d.patients.map(handoverRow).join('')}</tbody>
+            </table></div>` : '<div class="empty"><p>Bu vardiyada yatan hasta yok.</p></div>'}
+        </div>
+        <div class="card">
+            <div class="card-head"><h2>Değer giren personel</h2></div>
+            <div class="chips-pad">${d.staff.length ? d.staff.map(p =>
+                `<span class="chip"><b>${escapeHtml(p.role || '')}</b>${escapeHtml(p.name)} · ${p.entries} kayıt</span>`).join(' ')
+                : '<span class="muted small">Bu vardiyada değer girilmedi.</span>'}</div>
+        </div>`;
+}
+
+function handoverRow(p) {
+    const score = p.score_now === null ? '' :
+        `<div class="num small muted">${p.score_before === null ? 'ilk kayıt' : pct(p.score_before, 0)} → ${pct(p.score_now, 0)}</div>`;
+    const entries = p.entries.length
+        ? p.entries.map(e => `<li><span class="num">${clockTime(e.at)}</span> ${escapeHtml(e.by)} — YBÜ saati ${e.hour}, ${e.measured} değer${e.corrected ? ' <em>(düzeltme)</em>' : ''}</li>`).join('')
+        : `<li class="${p.discharged ? 'muted' : 'text-danger'}">Ölçüm girilmedi</li>`;
+    const alarmItems = p.alarms.length ? p.alarms.map(a => a.open
+        ? `<li class="text-danger">Açık alarm: ${escapeHtml(a.risk_level)} · ${formatDateTime(a.created_at)}</li>`
+        : `<li>${escapeHtml(a.risk_level)} alarmı ${a.response_minutes} dk sonra onaylandı — <strong>${escapeHtml(a.acknowledged_by || '—')}:</strong> ${escapeHtml(a.note || '')}</li>`).join('')
+        : '<li class="muted">Alarm yok</li>';
+    return `
+        <tr>
+            <td><div class="person clickable" onclick="openPatient(${p.id})">${avatarHtml(p)}<div><strong>${escapeHtml(p.name)}</strong>
+                <span>${escapeHtml(p.patient_id)}${p.age != null ? ` · ${p.age} yaş` : ''}${p.discharged ? ' · taburcu oldu' : ''}</span></div></div></td>
+            <td>${riskBadge(p.risk_level)}${score}</td>
+            <td><ul class="handover-list">${entries}</ul></td>
+            <td><ul class="handover-list">${alarmItems}</ul></td>
+        </tr>`;
+}
+
+function clockTime(ts) { return (ts || '').slice(11, 16); }
+
+// ===================== ADMIN: VARDİYA SAATLERİ =====================
+async function loadShiftSettings() {
+    if (!can('shifts.manage')) return;
+    try {
+        shiftList = (await api('/api/shifts')).shifts;
+        document.getElementById('shift-rows').innerHTML = '';
+        shiftList.forEach(addShiftRow);
+    } catch (e) {
+        showToast(errorText(e), 'error');
+    }
+}
+
+function addShiftRow(shift = {}) {
+    const row = document.createElement('div');
+    row.className = 'shift-row';
+    row.innerHTML = `
+        <label class="field"><span class="field-label">Ad</span><input type="text" name="name" maxlength="40" required value="${escapeHtml(shift.name || '')}"></label>
+        <label class="field"><span class="field-label">Başlangıç</span><input type="time" name="start_time" required value="${shift.start_time || ''}"></label>
+        <label class="field"><span class="field-label">Bitiş</span><input type="time" name="end_time" required value="${shift.end_time || ''}"></label>
+        <button type="button" class="btn btn-danger-ghost btn-sm" onclick="this.parentElement.remove()">Kaldır</button>`;
+    document.getElementById('shift-rows').appendChild(row);
+}
+
+async function saveShifts(event) {
+    event.preventDefault();
+    const shifts = [...document.querySelectorAll('#shift-rows .shift-row')].map(row =>
+        Object.fromEntries(['name', 'start_time', 'end_time'].map(k => [k, row.querySelector(`[name="${k}"]`).value])));
+    try {
+        await api('/api/shifts', { method: 'PUT', body: { shifts } });
+        showToast('Vardiya saatleri kaydedildi', 'success');
+        loadShiftSettings();
+    } catch (e) {
+        showToast(errorText(e), 'error');
+    }
+}
+
 // ===================== ADMIN: USERS =====================
 const PERMISSION_LABELS = {
     'patients.view': 'Hasta listesi ve risk görme', 'patients.create': 'Hasta kabul',
@@ -1261,12 +1372,13 @@ const PERMISSION_LABELS = {
     'outcomes.label': 'Sepsis sonucunu işaretleme (veri seti etiketi)',
     'history.view': 'Hasta kayıt geçmişi', 'model.view': 'Model bilgisi', 'patients.delete': 'Kalıcı silme',
     'dataset.export': 'Veri setini dışa aktarma',
+    'shifts.view': 'Vardiya devri özeti', 'shifts.manage': 'Vardiya saatlerini ayarlama',
     'users.manage': 'Kullanıcı yönetimi', 'audit.view': 'Denetim kayıtları ve veritabanı',
 };
 const ROLE_PERMISSIONS = {
-    nurse: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'history.view', 'model.view'],
-    doctor: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'alarms.acknowledge', 'patients.discharge', 'outcomes.label', 'history.view', 'model.view'],
-    admin: ['patients.view', 'alarms.view', 'history.view', 'model.view', 'patients.delete', 'users.manage', 'audit.view', 'dataset.export'],
+    nurse: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'history.view', 'model.view', 'shifts.view'],
+    doctor: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'alarms.acknowledge', 'patients.discharge', 'outcomes.label', 'history.view', 'model.view', 'shifts.view'],
+    admin: ['patients.view', 'alarms.view', 'history.view', 'model.view', 'patients.delete', 'users.manage', 'audit.view', 'dataset.export', 'shifts.manage'],
 };
 
 async function loadUsers() {
@@ -1382,6 +1494,7 @@ const SCHEMA_DOC = [
     ['predictions', 'Model tahminleri', ['observation_id → observations (1–1)', 'model_version', 'score', 'calibrated_probability', 'risk_level', 'reliability', 'assessment (JSON)']],
     ['alarms', 'Alarmlar', ['patient_id → patients', 'observation_id → observations', 'risk_level', 'status CHECK(open|acknowledged)', 'acknowledged_by → users', 'note']],
     ['outcomes', 'Sonuç (veri seti etiketi)', ['patient_id PK + → patients (1–1)', 'sepsis CHECK(yes|no|unknown)', 'onset_hour', 'labeled_by → users', 'CHECK: başlangıç saati yalnızca sepsiste']],
+    ['shifts', 'Vardiya saatleri', ['id PK', 'name UNIQUE', 'start_time CHECK(SS:DD)', 'end_time CHECK(SS:DD)', 'position']],
     ['audit_logs', 'Denetim kayıtları', ['user_id → users', 'username, role', 'action', 'patient_id', 'details (JSON)', 'ip_address', 'success', 'UPDATE/DELETE tetikleyiciyle engelli']],
 ];
 

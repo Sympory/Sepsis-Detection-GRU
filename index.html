@@ -50,6 +50,10 @@
                 Alarmlar
                 <span class="nav-badge" id="alert-count" hidden>0</span>
             </button>
+            <button class="nav-item" data-view="handover" data-perm="shifts.view" onclick="switchView('handover')">
+                <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm1-13h-2v6l5 3 1-1.7-4-2.3z"/></svg>
+                Vardiya devri
+            </button>
             <button class="nav-item" data-view="model-info" onclick="switchView('model-info')">
                 <svg viewBox="0 0 24 24"><path d="M21 10h-2V7a2 2 0 0 0-2-2h-3V3h-4v2H7a2 2 0 0 0-2 2v3H3v4h2v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3h2zM9 13a1.5 1.5 0 1 1 1.5-1.5A1.5 1.5 0 0 1 9 13zm6 0a1.5 1.5 0 1 1 1.5-1.5A1.5 1.5 0 0 1 15 13z"/></svg>
                 Model &amp; Güvenilirlik
@@ -59,6 +63,10 @@
             <button class="nav-item" data-view="users" data-perm="users.manage" onclick="switchView('users')">
                 <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-3 0-8 1.5-8 4.5V21h16v-2.5c0-3-5-4.5-8-4.5z"/></svg>
                 Kullanıcılar
+            </button>
+            <button class="nav-item" data-view="shift-settings" data-perm="shifts.manage" onclick="switchView('shift-settings')">
+                <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm1-13h-2v6l5 3 1-1.7-4-2.3z"/></svg>
+                Vardiya saatleri
             </button>
             <button class="nav-item" data-view="audit" data-perm="audit.view" onclick="switchView('audit')">
                 <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9zM8 13h8v2H8zm0 4h8v2H8zm0-8h3v2H8z"/></svg>
@@ -294,6 +302,35 @@
             </div>
         </section>
 
+        <!-- ===== VARDİYA DEVRİ ===== -->
+        <section class="view" id="view-handover">
+            <div class="card">
+                <div class="card-head filters">
+                    <input type="date" class="search" id="handover-date" aria-label="Vardiyanın başladığı gün" onchange="loadHandover(true)">
+                    <select class="search" id="handover-shift" aria-label="Vardiya" onchange="loadHandover(true)"></select>
+                    <button class="btn btn-ghost btn-sm" onclick="loadHandover()">Şu anki vardiya</button>
+                    <button class="btn btn-ghost btn-sm" onclick="window.print()">Yazdır</button>
+                    <span class="legend-note" id="handover-range"></span>
+                </div>
+            </div>
+            <div id="handover-body"><div class="spinner"></div></div>
+        </section>
+
+        <!-- ===== VARDİYA SAATLERİ (admin) ===== -->
+        <section class="view" id="view-shift-settings">
+            <div class="card">
+                <div class="card-head"><h2>Vardiya saatleri</h2><span class="legend-note">Vardiyalar 24 saati boşluksuz kaplamalıdır; gece yarısı 00:00</span></div>
+                <form id="shift-form" class="shift-form" onsubmit="saveShifts(event)">
+                    <div id="shift-rows"></div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-ghost" onclick="addShiftRow()">Vardiya ekle</button>
+                        <button type="submit" class="btn btn-primary">Kaydet</button>
+                    </div>
+                </form>
+                <div class="prose"><p>Değişiklik geçmiş vardiya özetlerini de yeni saatlere göre gösterir; kayıtların kendisi değişmez. Kim, ne zaman değiştirdi bilgisi denetim kaydına yazılır.</p></div>
+            </div>
+        </section>
+
         <!-- ===== USERS (admin) ===== -->
         <section class="view" id="view-users">
             <div class="card">
@@ -326,6 +363,7 @@
                         <option value="observation.">Veri girişi</option>
                         <option value="alarm.">Alarmlar</option>
                         <option value="user.">Kullanıcı yönetimi</option>
+                        <option value="shift.">Vardiya saatleri</option>
                     </select>
                     <label class="check"><input type="checkbox" id="audit-failed" onchange="loadAudit()"> Yalnızca başarısız</label>
                     <span class="legend-note" id="audit-count"></span>

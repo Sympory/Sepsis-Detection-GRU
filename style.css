@@ -564,3 +564,19 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .check-inline input { width: auto; margin: 0; }
 
 .public-demo-banner { margin: 12px 24px 0; }
+
+/* ---------- Vardiya devri ---------- */
+#handover-body { display: flex; flex-direction: column; gap: 20px; }
+.handover-table td { vertical-align: top; }
+.handover-list { list-style: none; display: grid; gap: 4px; font-size: 13px; }
+.handover-list em { color: var(--text-3); font-style: normal; }
+.chips-pad { padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+.shift-form { padding: 20px; display: grid; gap: 16px; }
+#shift-rows { display: grid; gap: 12px; }
+.shift-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 130px auto; gap: 12px; align-items: end; }
+@media (max-width: 760px) { .shift-row { grid-template-columns: 1fr 1fr; } }
+@media print {
+    .sidebar, .topbar-actions, .banner, .toasts, #view-handover .filters > :not(.legend-note) { display: none !important; }
+    .main { padding: 0; }
+    .card, .stat { box-shadow: none; break-inside: avoid; }
+}
