@@ -26,8 +26,10 @@ from datetime import datetime
 
 from config import DB_PATH as DEFAULT_DB_PATH
 
-SCHEMA_VERSION = 3   # 1: hourly_data (JSON) · 2: normalize şema · 3: + outcomes
+SCHEMA_VERSION = 4   # 1: hourly_data (JSON) · 2: normalize şema · 3: + outcomes · 4: + shifts
 DB_PATH = DEFAULT_DB_PATH
+
+DEFAULT_SHIFTS = [('Gündüz', '08:00', '16:00'), ('Akşam', '16:00', '00:00'), ('Gece', '00:00', '08:00')]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -149,6 +151,15 @@ CREATE TABLE IF NOT EXISTS outcomes (
     CHECK (sepsis = 'yes' OR onset_hour IS NULL)                                   -- başlangıç saati yalnızca sepsiste
 );
 
+-- Vardiya saatleri (yönetici ayarlar); günü boşluksuz kapladıkları shifts.validate_shifts ile denetlenir
+CREATE TABLE IF NOT EXISTS shifts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    start_time  TEXT    NOT NULL CHECK (start_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+    end_time    TEXT    NOT NULL CHECK (end_time   GLOB '[0-2][0-9]:[0-5][0-9]'),
+    position    INTEGER NOT NULL DEFAULT 0
+);
+
 -- Her hastanın en son saatlik kaydı ve tahmini
 CREATE VIEW IF NOT EXISTS v_patient_latest AS
 SELECT p.id AS patient_pk,
@@ -206,6 +217,9 @@ def init_database():
     conn = connect()
     conn.execute('PRAGMA journal_mode = WAL')
     conn.executescript(SCHEMA)
+    if not conn.execute('SELECT 1 FROM shifts LIMIT 1').fetchone():
+        conn.executemany('INSERT INTO shifts (name, start_time, end_time, position) VALUES (?, ?, ?, ?)',
+                         [(*s, i) for i, s in enumerate(DEFAULT_SHIFTS)])
     conn.execute(f'PRAGMA user_version = {SCHEMA_VERSION}')
     conn.commit()
     conn.close()
@@ -511,5 +525,5 @@ def patient_history(conn, patient_pk, limit=200):
 
 def stats(conn):
     """Yönetici paneli: tablo başına kayıt sayısı"""
-    tables = ['users', 'patients', 'observations', 'measurements', 'predictions', 'alarms', 'outcomes', 'audit_logs', 'sessions']
+    tables = ['users', 'patients', 'observations', 'measurements', 'predictions', 'alarms', 'outcomes', 'audit_logs', 'sessions', 'shifts']
     return {t: conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in tables}
