@@ -2,10 +2,11 @@
 Sepsis Tahmin Sistemi — Merkezi Konfigürasyon
 ==============================================
 
-Tüm dosyalar bu config'i kullanarak model yolu, threshold, 
+Tüm dosyalar bu config'i kullanarak model yolu, threshold,
 feature listesi gibi değerlere erişir.
 """
 
+import json
 import os
 
 # Proje kök dizini
@@ -14,7 +15,6 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 # ---------- MODEL ----------
 # Aktif model: models/v5 (ayarlı hibrit) varsayılandır; yoksa v4, sonra v3, o da yoksa eski model.
 # Seçmek için:  set SEPSIS_MODEL=v4   (Windows)  /  export SEPSIS_MODEL=v4
-import json
 
 V3_DIR = os.path.join(PROJECT_ROOT, 'models', 'v3')
 

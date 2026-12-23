@@ -35,6 +35,9 @@ jobs:
       - name: Bağımlılıkları kur
         run: pip install -r requirements-ci.txt
 
+      - name: Kod kalitesi (ruff)
+        run: python -m ruff check .
+
       - name: Hızlı testler (model yüklemeden)
         run: python -m pytest -m "not model" -q
 

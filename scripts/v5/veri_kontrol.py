@@ -17,7 +17,6 @@ Kontroller:
 import os
 import sys
 
-import numpy as np
 import pandas as pd
 
 if sys.platform.startswith('win'):
@@ -64,7 +63,7 @@ def main():
 
     print('\n2. Sütunlar')
     missing_cols = [c for c in OFFICIAL_COLUMNS if c not in df.columns]
-    check(not missing_cols, f'Resmi 41 sütunun hepsi var' + (f' — eksik: {missing_cols}' if missing_cols else ''))
+    check(not missing_cols, 'Resmi 41 sütunun hepsi var' + (f' — eksik: {missing_cols}' if missing_cols else ''))
     suspicious = [c for c in extra if c not in ('Unnamed: 0', 'Hour', 'Patient_ID')]
     check(not suspicious, 'Fazladan klinik/sentetik sütun yok' + (f' — bulundu: {suspicious}' if suspicious else ''))
 
@@ -110,7 +109,8 @@ def main():
     print('\nNotlar:')
     for n in notes:
         print('  · ' + n)
-    print(f"\nSONUÇ: {'SORUN YOK — veri orijinal PhysioNet 2019 ile tutarlı.' if not problems else str(len(problems)) + ' kontrol başarısız:'}")
+    verdict = 'SORUN YOK — veri orijinal PhysioNet 2019 ile tutarlı.' if not problems else f'{len(problems)} kontrol başarısız:'
+    print(f'\nSONUÇ: {verdict}')
     for p in problems:
         print('  ✗ ' + p)
 

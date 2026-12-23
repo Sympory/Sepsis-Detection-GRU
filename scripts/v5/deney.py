@@ -16,6 +16,8 @@ import lab  # noqa: E402  (lightgbm'i ilk yükler)
 
 import time  # noqa: E402
 
+from functools import partial  # noqa: E402
+
 import numpy as np  # noqa: E402
 
 from features_v4 import build_v4  # noqa: E402
@@ -23,7 +25,7 @@ from features_v5 import GROUPS  # noqa: E402
 
 # Özellik grubu adı → üretici. 'v4' mevcut 281 özellik; diğerleri features_v5.py'deki ek gruplar.
 BUILDERS = {'v4': lambda dev: build_v4(dev, group_col='Patient_ID'),
-            **{name: (lambda f: (lambda dev: f(dev, group_col='Patient_ID')))(f) for name, f in GROUPS.items()}}
+            **{name: partial(f, group_col='Patient_ID') for name, f in GROUPS.items()}}
 
 # ad: (açıklama, özellik grupları, LightGBM ayar değişiklikleri)
 DENEYLER = {

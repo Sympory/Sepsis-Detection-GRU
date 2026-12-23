@@ -48,7 +48,6 @@ import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
-from features import CLINICAL_COLUMNS
 from features_v4 import V4Scaler, build_v4
 from fit_calibration import ece, reliability_curve, threshold_metrics
 from gbm_numpy import NumpyGBM, export_lightgbm
@@ -308,7 +307,8 @@ def main():
         'threshold': best_f1_t,
         'ensemble_weight_lightgbm': w_gbm,
         'input_shape': [int(X.shape[1])],
-        'loss_function': f'Binary Cross-Entropy (pozitif sınıf ağırlığı 5) · LightGBM: binary, scale_pos_weight {LGBM_PARAMS["scale_pos_weight"]}',
+        'loss_function': ('Binary Cross-Entropy (pozitif sınıf ağırlığı 5) · '
+                          f'LightGBM: binary, scale_pos_weight {LGBM_PARAMS["scale_pos_weight"]}'),
         'trained_date': time.strftime('%Y-%m-%d'),
         'architecture': [
             f'Girdi: {X.shape[1]} zaman serisi özelliği (son değer, ölçüm maskesi, son ölçümden geçen süre, '
@@ -338,9 +338,10 @@ def main():
     from train_v3 import save_figures
     save_figures(OUT, history, yt, p_test, p_test_cal)
 
+    rounded = lambda d: {k: round(v, 4) if isinstance(v, float) else v for k, v in d.items()}
     log(json.dumps({'components_test': comp, 'weight_lgbm': w_gbm,
-                    'at_f1': {k: round(v, 4) if isinstance(v, float) else v for k, v in stats['test']['at_val_best_f1_threshold'].items()},
-                    'at_sens80': {k: round(v, 4) if isinstance(v, float) else v for k, v in stats['test']['at_val_sens80_threshold'].items()},
+                    'at_f1': rounded(stats['test']['at_val_best_f1_threshold']),
+                    'at_sens80': rounded(stats['test']['at_val_sens80_threshold']),
                     'patient_level': stats['patient_level'], 'sanity': sanity, 'mc': stats['mc_dropout_check'],
                     'ece': [stats['test']['ece_raw'], stats['test']['ece_calibrated']]}, indent=1, ensure_ascii=False))
     log(f'Bitti: {stats["training_minutes"]:.1f} dk')
