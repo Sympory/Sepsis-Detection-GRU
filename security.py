@@ -197,6 +197,15 @@ def load_user(conn):
     return dict(row)
 
 
+def session_is_valid(conn, token):
+    """Oturum hâlâ geçerli mi? load_user'dan farkı: son etkinliği güncellemez (açık bağlantı oturumu uzatmasın)."""
+    row = conn.execute(
+        '''SELECT u.is_active, s.last_activity FROM sessions s JOIN users u ON u.id = s.user_id
+           WHERE s.token_hash = ?''', (_token_hash(token or ''),)).fetchone()
+    return bool(row and row['is_active']
+                and _parse(row['last_activity']) >= datetime.now() - timedelta(minutes=SESSION_IDLE_MINUTES))
+
+
 def set_session_cookie(response, token):
     response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite='Strict',
                         secure=request.is_secure, max_age=12 * 3600)

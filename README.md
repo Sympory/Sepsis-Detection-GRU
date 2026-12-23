@@ -428,6 +428,15 @@ Dosya `data/train.csv` ile birleştirilip istenirse model yeniden eğitilebilir;
 
 ## 🌐 Web Uygulaması
 
+### Anlık alarm bildirimi
+
+Alarm açıldığında veya onaylandığında açık olan bütün ekranlara yaklaşık 2 saniye içinde haber gider (Server-Sent Events,
+`notifications.py`). Olaylar denetim kaydından okunur ve onun numarasını taşır; bağlantı kopup geri gelirse kaçan alarmlar
+kaldığı yerden, birer kez iletilir. **Alarmlar** sayfasından masaüstü bildirimi açılabilir: sekme arka plandayken doktora yeni
+alarm, hemşireye doktor onayı bildirilir. Bildirimde hasta adı ve klinik not yer almaz, yalnızca protokol numarası yazar.
+
+Sınır: tarayıcı sekmesi açık olmalıdır. Kapalıyken telefona bildirim (web push) HTTPS gerektirir ve canlı yayından sonraya bırakıldı.
+
 ### API
 
 Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; parantez içi gereken izindir.
@@ -447,6 +456,7 @@ Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; paran
 | GET | `/api/patients/<id>/history` | Hastanın denetim geçmişi |
 | GET | `/api/alarms?status=open\|acknowledged` | Alarmlar |
 | POST | `/api/alarms/<id>/acknowledge` | Alarm onayı + klinik not (doktor) |
+| GET | `/api/events` | Canlı alarm akışı (Server-Sent Events): alarm açılınca ve onaylanınca anında iletilir |
 | GET/POST/PATCH | `/api/users` | Kullanıcı yönetimi (yönetici) |
 | GET | `/api/audit-logs` | Denetim kayıtları, filtreli (yönetici) |
 | PUT | `/api/patients/<id>/outcome` | Sepsis sonucunu düzelt (doktor) |
@@ -509,6 +519,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_features.py` | **Geleceğe bakmama** (sonraki saatler eklenince geçmiş özellikler değişmez), ileri doldurma, hastalar arası karışmama |
 | `tests/test_gbm_numpy.py` | NumPy ağaç değerlendiricisinde eksik değer kuralları, açıklama katkılarının toplamı = skor |
 | `tests/test_utility.py` | Vektörel Utility hesabının resmi tanımla birebir aynı olması |
+| `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
 
 ## 🏗️ Mimari
