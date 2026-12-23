@@ -16,6 +16,10 @@ v2.0.0'a giden çalışmalar.
 - README'de ER diyagramı ve belgenin şemayla uyumunu doğrulayan test (#3).
 - Bu değişiklik günlüğü (#4).
 
+### Değişti
+- `app.py` Flask Blueprint'lere bölündü: `routes/` altında kimlik, hasta, alarm, yönetim ve sistem uçları (#5).
+  Uç noktaların adresi ve davranışı aynıdır.
+
 ### Düzeltildi
 - `pytest` komutu `scripts/` altındaki iki değerlendirme betiğini test sanıp çalıştırıyordu (#1).
 

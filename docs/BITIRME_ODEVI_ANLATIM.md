@@ -297,7 +297,7 @@ birebir aynı (`scripts/enrich_trees.py`). Açıklama, ağırlığı %70 olan Li
 ### Katmanlar ve dosyalar
 | Dosya | Görevi |
 |---|---|
-| `app.py` | **Flask** — yalnızca URL'ler (route) ve JSON cevaplar |
+| `app.py`, `routes/` | **Flask** — `app.py` uygulamayı kurar; URL'ler konularına göre Blueprint'lerde (`auth`, `patients`, `alarms`, `admin`, `system`) |
 | `security.py` | Giriş, oturum, roller, yetki dekoratörü `@require(...)` |
 | `db.py` | **SQLite** — şema, göç (migration), tüm sorgular |
 | `ml_service.py` | Modeli yükler, saatlik ızgarayı kurar, tahmin + güvenilirlik + açıklama döndürür |
@@ -395,7 +395,7 @@ Ayrıca `sistem_kontrol.py`: uygulamayı uçtan uca deneyen 58 kontrol (demo ön
 | **NumPy** | her yerde, `gbm_numpy.py` | Diziler, uygulamada ağaç değerlendirme |
 | **pandas** | `features_v4.py` | Hasta bazlı zaman serisi özellikleri (groupby, rolling, ffill) |
 | **scikit-learn** | eğitim, `reliability.py` | Metrikler (ROC/PR-AUC), izotonik kalibrasyon, GroupKFold |
-| **Flask** | `app.py` | Web sunucusu, REST API |
+| **Flask** | `app.py`, `routes/` | Web sunucusu, REST API |
 | **sqlite3** (standart) | `db.py` | Veritabanı |
 | **hashlib / secrets** (standart) | `security.py` | scrypt parola özeti, güvenli jeton |
 | **matplotlib** | eğitim betikleri | Eğitim eğrileri, değerlendirme grafikleri |
