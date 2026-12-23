@@ -553,7 +553,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 Tarayıcı (index.html, script.js, style.css)
         │  JSON / REST
         ▼
-Flask API (app.py)
+Flask API (app.py + routes/)
         │
         ├── security.py      → giriş, oturum, rol bazlı yetki
         ├── db.py            → SQLite şeması, taşıma, sorgular, denetim kaydı ── patients.db
@@ -693,7 +693,11 @@ Ayrıntılar: [docs/PROJE_PLANI_6_HAFTA.md](docs/PROJE_PLANI_6_HAFTA.md) · Mima
 ```
 ├── baslat.bat                  # Tek tıkla başlatma (Windows)
 ├── sistem_kontrol.bat / .py    # Uçtan uca test
-├── app.py                      # Flask API rotaları
+├── app.py                      # Uygulamayı kurar ve başlatır
+├── routes/                     # HTTP uçları (Blueprint): auth, patients, alarms, admin, system
+├── notifications.py            # Anlık alarm akışı (SSE)
+├── shifts.py                   # Vardiya saatleri ve vardiya devri
+├── web.py                      # Ortak cevap ve denetim yardımcıları
 ├── security.py                 # Giriş, oturum, roller ve izinler
 ├── db.py                       # SQLite şeması, taşıma, sorgular, denetim kaydı
 ├── ml_service.py               # Model yükleme ve tahmin

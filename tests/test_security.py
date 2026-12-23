@@ -126,3 +126,20 @@ def test_public_demo_hides_admin(monkeypatch):
     assert security._demo_password(admin) != admin['password'], 'Herkese açık demoda varsayılan yönetici şifresi kullanılmamalı'
     monkeypatch.setenv('SEPSIS_ADMIN_PASSWORD', 'gizli-test-sifresi')
     assert security._demo_password(admin) == 'gizli-test-sifresi'
+
+
+def test_every_api_endpoint_requires_login(app_module):
+    """Yeni bir uca @require eklemek unutulursa bu test kırılır. Bilerek açık olanlar listelidir."""
+    public = {'/api/auth/login', '/api/auth/logout', '/api/auth/demo-accounts', '/api/health'}
+    anon = app_module.app.test_client()
+    checked = 0
+    for rule in app_module.app.url_map.iter_rules():
+        if not rule.rule.startswith('/api/') or rule.rule in public:
+            continue
+        url = rule.rule
+        for arg in rule.arguments:
+            url = url.replace(f'<int:{arg}>', '1')
+        for method in rule.methods - {'HEAD', 'OPTIONS'}:
+            assert anon.open(url, method=method, json={}).status_code == 401, f'{method} {rule.rule} girişsiz erişilebiliyor'
+            checked += 1
+    assert checked >= 20
