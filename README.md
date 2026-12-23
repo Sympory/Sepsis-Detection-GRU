@@ -290,6 +290,8 @@ Her istek oturum ve rol kontrolünden geçer. Rol bazlı yetkiler `security.py �
 | Hasta kabul, saatlik vital/lab girişi | ✓ | ✓ | — |
 | Alarm onayı (klinik not zorunlu) | — | ✓ | — |
 | Taburcu / yeniden kabul (arşiv), sepsis sonucunu işaretleme | — | ✓ | — |
+| Vardiya devri özeti | ✓ | ✓ | — |
+| Vardiya saatlerini ayarlama | — | — | ✓ |
 | Kalıcı silme | — | — | ✓ |
 | Kullanıcı ekleme, rol değiştirme, kilit açma, şifre sıfırlama | — | — | ✓ |
 | Tüm denetim kayıtları, veritabanı paneli, veri seti dışa aktarma | — | — | ✓ |
@@ -307,7 +309,7 @@ kullanıcı, rol, IP ve ilgili hasta tutulur. Kayıtlar **SQL tetikleyicileriyle
 
 ## 🗄️ Veritabanı (SQLite, normalize)
 
-Şema **9 tablo ve 1 görünümden** oluşur (`db.py`, şema sürümü 3). Aşağıdaki diyagram tabloları, anahtarları ve
+Şema **10 tablo ve 1 görünümden** oluşur (`db.py`, şema sürümü 4). Aşağıdaki diyagram tabloları, anahtarları ve
 ilişkileri gösterir; `audit_logs.patient_id` bilerek yabancı anahtar değildir (hasta silinse de kayıt kalır).
 
 ```mermaid
@@ -394,6 +396,13 @@ erDiagram
         int onset_hour
         int labeled_by FK
     }
+    shifts {
+        int id PK
+        text name UK
+        text start_time "SS:DD"
+        text end_time "SS:DD"
+        int position
+    }
 ```
 
 | Tablo | İçerik | Kısıtlar |
@@ -406,6 +415,7 @@ erDiagram
 | `predictions` | Model çıktısı | kayıt başına bir tahmin, model sürümüyle |
 | `alarms` | Yüksek risk uyarıları | `status` CHECK (open/acknowledged), `acknowledged_by` → users |
 | `outcomes` | Gerçek sonuç (veri seti etiketi) | PK = FK → patients (1–1), `sepsis` CHECK (yes/no/unknown) |
+| `shifts` | Vardiya adları ve saatleri | `name` UNIQUE, saat biçimi CHECK; 24 saati boşluksuz kaplama uygulamada denetlenir |
 | `audit_logs` | Denetim kaydı | değiştirilemez |
 | `v_patient_latest` (görünüm) | Her hastanın son saatlik kaydı ve tahmini | hasta listesinin tek sorguyla gelmesi için |
 
@@ -427,6 +437,16 @@ Yönetici **Veritabanı → CSV indir** ile (ya da `py -3.10 scripts/veri_seti_d
 Dosya `data/train.csv` ile birleştirilip istenirse model yeniden eğitilebilir; yeniden eğitim otomatik yapılmaz.
 
 ## 🌐 Web Uygulaması
+
+### Vardiya devri
+
+**Vardiya devri** ekranı, seçilen vardiyada yatan her hasta için riskin nereden nereye geldiğini, kimin hangi saatte değer
+girdiğini, açık alarmları ve doktor notlarını gösterir; ölçüm girilmemiş hastalar öne çıkar ve sayfa yazdırılabilir.
+Varsayılan vardiyalar 08–16, 16–24 ve 00–08'dir; yönetici **Vardiya saatleri** sayfasından değiştirir (`shifts.py`).
+
+Girişler `observations` tablosundan değil denetim kaydından okunur: bir değer sonraki vardiyada düzeltilirse tabloda yalnızca
+son giren kişi kalır, denetim kaydında ise ikisi de kendi vardiyasında görünür. Alarm durumu, geçmiş vardiyada o vardiyanın
+sonundaki hâliyle verilir. Yönetici hasta ve personel ayrıntısı içerdiği için devir özetini görmez.
 
 ### Anlık alarm bildirimi
 
@@ -456,6 +476,8 @@ Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; paran
 | GET | `/api/patients/<id>/history` | Hastanın denetim geçmişi |
 | GET | `/api/alarms?status=open\|acknowledged` | Alarmlar |
 | POST | `/api/alarms/<id>/acknowledge` | Alarm onayı + klinik not (doktor) |
+| GET | `/api/shifts/handover?date=&shift=` | Vardiya devri özeti (parametresiz: şu anki vardiya) |
+| GET, PUT | `/api/shifts` | Vardiya saatleri (değiştirme: yönetici) |
 | GET | `/api/events` | Canlı alarm akışı (Server-Sent Events): alarm açılınca ve onaylanınca anında iletilir |
 | GET/POST/PATCH | `/api/users` | Kullanıcı yönetimi (yönetici) |
 | GET | `/api/audit-logs` | Denetim kayıtları, filtreli (yönetici) |
@@ -519,6 +541,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_features.py` | **Geleceğe bakmama** (sonraki saatler eklenince geçmiş özellikler değişmez), ileri doldurma, hastalar arası karışmama |
 | `tests/test_gbm_numpy.py` | NumPy ağaç değerlendiricisinde eksik değer kuralları, açıklama katkılarının toplamı = skor |
 | `tests/test_utility.py` | Vektörel Utility hesabının resmi tanımla birebir aynı olması |
+| `tests/test_shifts.py` | Vardiya sınırları ve gece yarısı, boşluk/çakışma denetimi, girişlerin doğru vardiya ve kişiye yazılması |
 | `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
 

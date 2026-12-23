@@ -41,6 +41,8 @@ PERMISSIONS = {
     'alarms.acknowledge':   {'doctor'},
     'history.view':         ALL,
     'model.view':           ALL,
+    'shifts.view':          CLINICAL,    # hasta ve personel ayrıntısı içerir; yönetici yalnızca saatleri ayarlar
+    'shifts.manage':        {'admin'},
     'users.manage':         {'admin'},
     'audit.view':           {'admin'},
 }

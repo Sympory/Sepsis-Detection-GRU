@@ -8,6 +8,8 @@ Katmanlar:
     db.py          → SQLite şeması, taşıma, sorgular, denetim kaydı
     ml_service.py  → model, tahmin, güvenilirlik
     notifications.py → anlık alarm akışı (SSE)
+    shifts.py      → vardiya saatleri ve vardiya devri
+    web.py         → ortak cevap ve denetim yardımcıları
 
 Roller: Yönetici (admin), Doktor (doctor), Hemşire (nurse). İzinler security.PERMISSIONS'ta.
 """
@@ -24,13 +26,16 @@ import db
 import ml_service as ml
 import notifications
 import security
+import shifts
 from config import FEATURE_SET, HOST, MODEL_INFO, OPTIMAL_THRESHOLD, PORT
 from features import feature_names
 from reliability import normalize_inputs
 from security import require
+from web import audit, fail, ok
 
 app = Flask(__name__, static_folder=None)
 app.register_blueprint(notifications.bp)
+app.register_blueprint(shifts.bp)
 MODEL_VERSION = f"{FEATURE_SET} · {MODEL_INFO.get('version', '')}"
 
 # Yalnızca arayüz dosyaları servis edilir; proje klasöründeki diğer dosyalar
@@ -57,18 +62,6 @@ def handle_error(e):
         return fail(e.description or e.name, e.code)
     traceback.print_exc()
     return jsonify({'success': False, 'error': 'Sunucu hatası: ' + str(e)}), 500
-
-
-def ok(payload=None, status=200):
-    return jsonify({'success': True, **(payload or {})}), status
-
-
-def fail(message, status=400, **extra):
-    return jsonify({'success': False, 'error': message, **extra}), status
-
-
-def audit(action, **kwargs):
-    db.audit(g.db, g.user, action, ip=security.client_ip(), **kwargs)
 
 
 # ============================================================================

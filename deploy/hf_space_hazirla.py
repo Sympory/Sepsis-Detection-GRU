@@ -12,7 +12,8 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'build', 'hf_space')
 
-APP_FILES = ['app.py', 'config.py', 'db.py', 'security.py', 'notifications.py', 'ml_service.py', 'features.py', 'features_v4.py',
+APP_FILES = ['app.py', 'config.py', 'db.py', 'security.py', 'notifications.py', 'shifts.py', 'web.py',
+             'ml_service.py', 'features.py', 'features_v4.py',
              'gbm_numpy.py', 'explain.py', 'reliability.py', 'olcek.py',
              'index.html', 'login.html', 'script.js', 'login.js', 'style.css']
 MODEL_FILES = ['score_map.json', 'model_card.json', 'mlp.keras', 'trees.json', 'scaler.pkl', 'calibrator.pkl', 'reliability_stats.json',
