@@ -36,7 +36,20 @@ Uygulama her tahmin için ayrıca **bu tahminin ne kadar güvenilir olduğunu** 
 - **Klinik tutarlılık** — aynı saatte normal vitallere %6, septik vitallere %36 risk
 - **Güvenilirlik skoru** — MC-Dropout belirsizliği, veri tamlığı, izotonik kalibrasyon
 - **Rol bazlı sistem** — hemşire / doktor / yönetici, değiştirilemez denetim kaydı
+- **Alarm takibi** — açık ekranlara anlık bildirim, 30 dakika onaylanmayan alarmın eskalasyonu, vardiya devri özeti
+- **Model izleme** — girilen değerlerin eğitim verisinden kayması ve gerçek hastalardaki başarı (yalnızca toplamlar)
+- **FHIR R4 ile veri alma ve OpenAPI belgesi**
 - **Tek tıkla çalışır** — `baslat.bat` Python'u bulur, paketleri kontrol eder, tarayıcıyı açar
+
+### 🖼️ Ekran görüntüleri
+
+Görüntülerdeki hastalar `scripts/demo_hastalari.py` ve örnek FHIR dosyasıyla oluşturulmuş kurgusal hastalardır.
+
+| Hasta sayfası: risk eğilimi ve açık alarm | Alarmlar: eskale olan üstte |
+|---|---|
+| ![Hasta sayfası](docs/ekran/hasta.jpg) | ![Alarmlar](docs/ekran/alarmlar.jpg) |
+| **Vardiya devri** | **Yönetici göstergeleri** |
+| ![Vardiya devri](docs/ekran/vardiya.jpg) | ![Göstergeler](docs/ekran/gostergeler.jpg) |
 
 ---
 
@@ -724,7 +737,7 @@ ROC-AUC 0.806 → **0.847** (hedef 0.83–0.85). Kalan adımlar:
 | ◐ 3 | Mimari | 24 saatlik pencere GRU denendi — **yapıldı**; GRU-D, TCN, Transformer, Optuna kaldı |
 | ✅ 4 | Topluluk | LightGBM (3 seed) + sinir ağı birleşimi, kalibrasyon — **yapıldı** |
 | ◐ 5 | Açıklanabilirlik | Tahmin başına faktör açıklaması (Saabas) — **yapıldı**; TreeSHAP, conformal prediction kaldı |
-| ◐ 6 | Dış doğrulama ve rapor | pytest (73 test), hastane A ↔ B testi — **yapıldı**; alt grup analizi, Docker kaldı |
+| ◐ 6 | Dış doğrulama ve rapor | pytest (175 test), hastane A ↔ B testi — **yapıldı**; alt grup analizi, Docker kaldı |
 
 **Hedef:** ROC-AUC 0.83–0.85 ✅ (0.847; CV 0.842 ± 0.009) · Utility ≥ 0.30 ✅ (0.427, iç test).
 

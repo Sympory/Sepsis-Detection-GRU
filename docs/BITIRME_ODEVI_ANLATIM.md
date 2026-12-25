@@ -371,7 +371,7 @@ klinik karşılaştırmayı ve tutarlılık testini gösterir. Yönetici için k
 
 ---
 
-## 10. Testler — `tests/` (pytest, 73 test)
+## 10. Testler — `tests/` (pytest, 175 test)
 
 | Dosya | Neyi doğrular |
 |---|---|
@@ -381,6 +381,11 @@ klinik karşılaştırmayı ve tutarlılık testini gösterir. Yönetici için k
 | `test_gbm_numpy.py` | NumPy ağaçları = LightGBM; açıklama katkılarının toplamı = skor |
 | `test_api.py` | boş form reddi, başlangıç saati bilinmeyen sepsisin veri setine girmemesi, aralık dışı değer, “Yetersiz Veri”, septik > normal, alarm notu zorunlu, taburcu sonucu, anonim veri seti |
 | `test_utility.py` | Utility'nin resmi tanımla birebir aynı olması |
+| `test_notifications.py`, `test_alarm_rules.py` | anlık bildirim, eskalasyon, yanıt süresi |
+| `test_shifts.py` | vardiya saatleri ve devir özeti |
+| `test_monitoring.py` | dağılım kayması (PSI), gerçek başarı, az veride sonuç vermeme |
+| `test_fhir.py` | LOINC/birim çevirisi, hatalı veya başka hastaya ait verinin reddi |
+| `test_api_docs.py` | API belgesinin bütün uçları ve yetkileri doğru anlatması |
 
 Ayrıca `sistem_kontrol.py`: uygulamayı uçtan uca deneyen 58 kontrol (demo öncesi çalıştırılır).
 
