@@ -112,7 +112,7 @@ hesaplayan özellikler ve iki modelin birleşimiyle **0.847**'ye çıkıldı. Ay
 
 ## 6. Veritabanı, kullanıcılar ve güvenlik
 
-### Normalize SQLite şeması (8 tablo)
+### Normalize SQLite şeması (10 tablo)
 
 | Tablo | İçerik | Önemli kısıtlar |
 |-------|--------|-----------------|
@@ -123,6 +123,8 @@ hesaplayan özellikler ve iki modelin birleşimiyle **0.847**'ye çıkıldı. Ay
 | `measurements` | Ölçüm değerleri (her değer ayrı satır) | PK(kayıt, değişken) |
 | `predictions` | Model tahmini, risk, güvenilirlik, model sürümü | kayıt başına bir tahmin |
 | `alarms` | Yüksek risk uyarıları | onaylayan doktor, zaman, klinik not |
+| `outcomes` | Taburcuda işaretlenen gerçek sonuç | hasta başına bir kayıt |
+| `shifts` | Yöneticinin ayarladığı vardiya saatleri | 24 saat boşluksuz kaplanmalı |
 | `audit_logs` | Denetim kaydı | **tetikleyicilerle değiştirilemez/silinemez** |
 
 - Yabancı anahtarlar, CASCADE silme, indeksler, bir görünüm (`v_patient_latest`) ve tetikleyiciler (trigger) kullanılıyor.
