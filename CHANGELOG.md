@@ -6,7 +6,9 @@ kilometre taşlarında izlenir.
 
 ## [Yayımlanmadı]
 
-v2.0.0'a giden çalışmalar.
+## [2.0.0] — 2026-12-25
+
+Alarmın takibi, modelin canlıda izlenmesi ve dış sistemlerden veri alma. Model v1.0.0 ile aynıdır (v5).
 
 ### Eklendi
 - **API belgesi:** `/api/docs` (Swagger) ve `/api/openapi.json`; yetkiler koddan okunur (#6).
@@ -19,7 +21,7 @@ v2.0.0'a giden çalışmalar.
 - **Vardiya devri ekranı** ve yöneticinin ayarlayabildiği vardiya saatleri; veritabanı şeması v4 (#10).
 - **Sürekli entegrasyon:** her push ve Pull Request'te testler ve kod kalitesi denetimi (#1, #2).
 - README'de ER diyagramı ve belgenin şemayla uyumunu doğrulayan test (#3).
-- Bu değişiklik günlüğü (#4).
+- Bu değişiklik günlüğü (#4) ve README'de ekran görüntüleri (#13).
 
 ### Değişti
 - `app.py` Flask Blueprint'lere bölündü: `routes/` altında kimlik, hasta, alarm, yönetim ve sistem uçları (#5).
@@ -57,5 +59,6 @@ v2.0.0'a giden çalışmalar.
 `v1.0.0-demo` (2025-12-01) ve `v1.1.0-backend-validation` (2025-12-02) etiketleri ilk GRU prototipine aittir. O dönemin
 başarı değerleri veri sızıntısı içerdiği için geçerli değildir; kodu `legacy/` klasöründedir.
 
-[Yayımlanmadı]: https://github.com/Sympory/Sepsis-Detection-GRU/compare/v1.0.0...HEAD
+[Yayımlanmadı]: https://github.com/Sympory/Sepsis-Detection-GRU/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Sympory/Sepsis-Detection-GRU/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/Sympory/Sepsis-Detection-GRU/releases/tag/v1.0.0
