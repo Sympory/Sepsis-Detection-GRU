@@ -233,6 +233,7 @@ const VIEW_TITLES = {
     'model-info': ['Model & Güvenilirlik', 'Aktif modelin ölçülmüş performansı ve kalibrasyonu'],
     'users': ['Kullanıcılar', 'Hesaplar, roller ve erişim'],
     'audit': ['Denetim kayıtları', 'Sistemde kim, ne zaman, ne yaptı'],
+    'quality': ['Göstergeler', 'Alarm yanıt süresi ve model izleme — yalnızca toplamlar'],
     'database': ['Veritabanı', 'Tablo yapısı, ilişkiler ve kayıt sayıları'],
 };
 
@@ -246,6 +247,7 @@ function switchView(name) {
     window.scrollTo({ top: 0 });
     if (name === 'users') loadUsers();
     if (name === 'audit') loadAudit();
+    if (name === 'quality') loadAlarmStats();
     if (name === 'database') loadDatabase();
     if (name === 'alerts') loadAlarms();
     if (name === 'handover') loadHandover();
@@ -421,6 +423,7 @@ function connectEvents() {
     if (!window.EventSource) return;
     const source = new EventSource(API_BASE + '/api/events');
     source.addEventListener('alarm.raised', e => onAlarmEvent(JSON.parse(e.data)));
+    source.addEventListener('alarm.escalated', e => onAlarmEvent(JSON.parse(e.data)));
     source.addEventListener('alarm.acknowledge', e => onAlarmEvent(JSON.parse(e.data)));
     source.addEventListener('session-ended', () => {
         source.close();
@@ -434,6 +437,9 @@ function onAlarmEvent(ev) {
     if (ev.action === 'alarm.raised') {
         showToast(`Yeni alarm: ${ev.patient_name} — ${ev.risk_level} (${pct(ev.score)})`, 'error');
         if (can('alarms.acknowledge')) notifyDesktop('Yeni sepsis alarmı', `Hasta ${ev.patient_code}: ${ev.risk_level}`, ev);
+    } else if (ev.action === 'alarm.escalated') {
+        showToast(`Eskale: ${ev.patient_name} — alarm süresinde onaylanmadı`, 'error');
+        if (can('alarms.acknowledge')) notifyDesktop('Alarm eskale oldu', `Hasta ${ev.patient_code}: süresinde onaylanmadı`, ev);
     } else {
         showToast(`Alarm onaylandı: ${ev.patient_name} — ${ev.actor_name || ''}: ${ev.note || ''}`, 'success');
         if (currentUser.role === 'nurse') notifyDesktop('Alarm onaylandı', `Hasta ${ev.patient_code}: doktor notu eklendi`, ev);
@@ -499,7 +505,7 @@ function renderAlarms() {
                 <div class="avatar">${escapeHtml(initials(a.patient_name))}</div>
                 <div><strong>${escapeHtml(a.patient_name)}</strong><span>${escapeHtml(a.patient_code)} · Saat ${a.hour ?? '—'} · ${formatDateTime(a.created_at)}</span></div>
             </div>
-            <div class="alarm-risk">${riskBadge(a.risk_level)}<span class="num">${pct(a.score)}</span></div>
+            <div class="alarm-risk">${riskBadge(a.risk_level)}<span class="num">${pct(a.score)}</span>${a.escalated_at ? '<span class="badge critical" title="Süresinde onaylanmadı">Eskale</span>' : ''}</div>
             ${a.status === 'open'
                 ? (can('alarms.acknowledge')
                     ? `<form class="ack-form" onsubmit="acknowledgeAlarm(event, ${a.id})">
@@ -600,7 +606,7 @@ function renderPatientAlarm(alarm, lastAck) {
     if (!alarm) { box.innerHTML = ackHtml; return; }
     box.innerHTML = `
         <div class="banner banner-danger patient-alarm">
-            <div><strong>Açık alarm:</strong> ${escapeHtml(alarm.risk_level)} · skor ${pct(alarm.score)} · ${formatDateTime(alarm.created_at)}</div>
+            <div><strong>Açık alarm:</strong> ${escapeHtml(alarm.risk_level)} · skor ${pct(alarm.score)} · ${formatDateTime(alarm.created_at)}${alarm.escalated_at ? ' <span class="badge critical">Eskale</span>' : ''}</div>
             ${can('alarms.acknowledge')
                 ? `<form class="ack-form" onsubmit="acknowledgeAlarm(event, ${alarm.id})">
                        <input type="text" placeholder="Klinik not" required minlength="3">
@@ -615,7 +621,7 @@ const ACTION_LABELS = {
     'patient.create': 'Hasta kabul etti', 'patient.discharge': 'Taburcu etti', 'patient.readmit': 'Yeniden kabul etti',
     'patient.delete': 'Hastayı kalıcı sildi', 'observation.create': 'Saatlik veri girdi', 'observation.update': 'Saatlik veriyi güncelledi',
     'patient.outcome': 'Sonucu güncelledi', 'dataset.export': 'Veri setini dışa aktardı',
-    'alarm.raised': 'Alarm açıldı', 'alarm.acknowledge': 'Alarmı onayladı', 'user.create': 'Kullanıcı ekledi',
+    'alarm.raised': 'Alarm açıldı', 'alarm.escalated': 'Alarm eskale oldu', 'alarm.acknowledge': 'Alarmı onayladı', 'user.create': 'Kullanıcı ekledi',
     'shift.update': 'Vardiya saatlerini değiştirdi',
     'user.update': 'Kullanıcıyı güncelledi', 'users.demo_created': 'Demo hesapları oluşturuldu', 'db.migrate': 'Veritabanı taşındı',
 };
@@ -1372,13 +1378,14 @@ const PERMISSION_LABELS = {
     'outcomes.label': 'Sepsis sonucunu işaretleme (veri seti etiketi)',
     'history.view': 'Hasta kayıt geçmişi', 'model.view': 'Model bilgisi', 'patients.delete': 'Kalıcı silme',
     'dataset.export': 'Veri setini dışa aktarma',
+    'stats.view': 'Alarm ve model göstergeleri (toplamlar)',
     'shifts.view': 'Vardiya devri özeti', 'shifts.manage': 'Vardiya saatlerini ayarlama',
     'users.manage': 'Kullanıcı yönetimi', 'audit.view': 'Denetim kayıtları ve veritabanı',
 };
 const ROLE_PERMISSIONS = {
     nurse: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'history.view', 'model.view', 'shifts.view'],
     doctor: ['patients.view', 'patients.create', 'observations.create', 'alarms.view', 'alarms.acknowledge', 'patients.discharge', 'outcomes.label', 'history.view', 'model.view', 'shifts.view'],
-    admin: ['patients.view', 'alarms.view', 'history.view', 'model.view', 'patients.delete', 'users.manage', 'audit.view', 'dataset.export', 'shifts.manage'],
+    admin: ['patients.view', 'alarms.view', 'history.view', 'model.view', 'patients.delete', 'users.manage', 'audit.view', 'dataset.export', 'shifts.manage', 'stats.view'],
 };
 
 async function loadUsers() {
@@ -1484,6 +1491,41 @@ async function loadAudit(more = false) {
     }
 }
 
+// ===================== ADMIN: GÖSTERGELER =====================
+async function loadAlarmStats(days = 30) {
+    if (!can('stats.view')) return;
+    const body = document.getElementById('alarm-stats-body');
+    try {
+        const d = await api(`/api/admin/alarm-stats?days=${days}`);
+        const minutes = v => v === null ? '—' : `${v.toLocaleString('tr-TR')} dk`;
+        const metric = (label, value, cls = '') => `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value ${cls}">${value}</div></div>`;
+        const t = d.total;
+        body.innerHTML = `
+            <div class="card">
+                <div class="card-head"><h2>Alarm yanıt süresi</h2>
+                    <div class="tabs">${[7, 30, 90].map(n => `<button class="tab ${n === d.days ? 'active' : ''}" onclick="loadAlarmStats(${n})">${n} gün</button>`).join('')}</div>
+                </div>
+                ${t ? `
+                <div class="metrics">
+                    ${metric('Ortanca yanıt', minutes(t.median))}
+                    ${metric('Ortalama yanıt', minutes(t.mean))}
+                    ${metric(`${d.limit_minutes} dk içinde onaylanan`, t.within_limit === null ? '—' : pct(t.within_limit, 0))}
+                    ${metric('Açılan alarm', t.raised)}
+                    ${metric('Eskale olan', t.escalated, t.escalated ? 'bad' : '')}
+                    ${metric('Hâlâ açık', t.open, t.open ? 'warn' : '')}
+                </div>
+                <div class="table-wrap"><table class="table">
+                    <thead><tr><th>Risk</th><th>Açılan</th><th>Onaylanan</th><th>Eskale</th><th>Taburcuda kapanan</th><th>Ortanca yanıt</th></tr></thead>
+                    <tbody>${d.by_risk.map(r => `<tr><td>${riskBadge(r.risk_level)}</td><td class="num">${r.raised}</td><td class="num">${r.acknowledged}</td>
+                        <td class="num">${r.escalated}</td><td class="num">${r.closed_by_discharge}</td><td class="num">${minutes(r.median)}</td></tr>`).join('')}</tbody>
+                </table></div>` : `<div class="empty"><p>Son ${d.days} günde alarm açılmadı.</p></div>`}
+                <div class="prose"><p>Yanıt süresi, alarmın açılmasından doktorun onayına kadar geçen süredir; taburcu işlemiyle kapanan alarmlar sayılmaz. Hasta ve personel bilgisi gösterilmez.</p></div>
+            </div>`;
+    } catch (e) {
+        body.innerHTML = `<div class="card"><div class="empty"><p>${escapeHtml(errorText(e))}</p></div></div>`;
+    }
+}
+
 // ===================== ADMIN: DATABASE =====================
 const SCHEMA_DOC = [
     ['users', 'Kullanıcılar', ['id PK', 'username UNIQUE', 'password_hash', 'full_name', 'role CHECK(admin|doctor|nurse)', 'is_active', 'failed_login_attempts', 'locked_until', 'last_login']],
@@ -1492,7 +1534,7 @@ const SCHEMA_DOC = [
     ['observations', 'Saatlik kayıtlar', ['id PK', 'patient_id → patients', 'hour CHECK(≥0)', 'entered_by → users', 'UNIQUE(patient_id, hour)']],
     ['measurements', 'Ölçümler (her değer bir satır)', ['observation_id → observations', 'variable', 'value', 'PK(observation_id, variable)']],
     ['predictions', 'Model tahminleri', ['observation_id → observations (1–1)', 'model_version', 'score', 'calibrated_probability', 'risk_level', 'reliability', 'assessment (JSON)']],
-    ['alarms', 'Alarmlar', ['patient_id → patients', 'observation_id → observations', 'risk_level', 'status CHECK(open|acknowledged)', 'acknowledged_by → users', 'note']],
+    ['alarms', 'Alarmlar', ['patient_id → patients', 'observation_id → observations', 'risk_level', 'status CHECK(open|acknowledged)', 'acknowledged_by → users', 'note', 'escalated_at']],
     ['outcomes', 'Sonuç (veri seti etiketi)', ['patient_id PK + → patients (1–1)', 'sepsis CHECK(yes|no|unknown)', 'onset_hour', 'labeled_by → users', 'CHECK: başlangıç saati yalnızca sepsiste']],
     ['shifts', 'Vardiya saatleri', ['id PK', 'name UNIQUE', 'start_time CHECK(SS:DD)', 'end_time CHECK(SS:DD)', 'position']],
     ['audit_logs', 'Denetim kayıtları', ['user_id → users', 'username, role', 'action', 'patient_id', 'details (JSON)', 'ip_address', 'success', 'UPDATE/DELETE tetikleyiciyle engelli']],
