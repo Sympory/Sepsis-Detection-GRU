@@ -480,6 +480,11 @@ Girişler `observations` tablosundan değil denetim kaydından okunur: bir değe
 son giren kişi kalır, denetim kaydında ise ikisi de kendi vardiyasında görünür. Alarm durumu, geçmiş vardiyada o vardiyanın
 sonundaki hâliyle verilir. Yönetici hasta ve personel ayrıntısı içerdiği için devir özetini görmez.
 
+### API belgesi
+
+Giriş yaptıktan sonra **`/api/docs`** adresinde Swagger sayfası, `/api/openapi.json` adresinde OpenAPI 3 tanımı vardır
+(`api_docs.py`). Adres, yöntem ve gereken yetki çalışan koddan okunur; belgelenmeyen bir uç eklenirse test kırılır.
+
 ### Anlık alarm bildirimi
 
 Alarm açıldığında veya onaylandığında açık olan bütün ekranlara yaklaşık 2 saniye içinde haber gider (Server-Sent Events,
@@ -579,6 +584,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_alarm_rules.py` | 30 dakika kuralı, tek kez eskalasyon, yanıt süresi hesabı, istatistikte kimlik olmaması |
 | `tests/test_monitoring.py` | PSI hesabı, az veride sonuç vermeme, yakalama ve yanlış alarm sayımı |
 | `tests/test_fhir.py` | LOINC ve birim çevirisi, YBÜ saati, hatalı ya da başka hastaya ait verinin reddi, elle girilen değerlerin korunması |
+| `tests/test_api_docs.py` | OpenAPI belgesinin bütün uçları ve yetkileri doğru anlatması |
 | `tests/test_shifts.py` | Vardiya sınırları ve gece yarısı, boşluk/çakışma denetimi, girişlerin doğru vardiya ve kişiye yazılması |
 | `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
@@ -734,6 +740,7 @@ Ayrıntılar: [docs/PROJE_PLANI_6_HAFTA.md](docs/PROJE_PLANI_6_HAFTA.md) · Mima
 ├── app.py                      # Uygulamayı kurar ve başlatır
 ├── routes/                     # HTTP uçları (Blueprint): auth, patients, alarms, admin, system
 ├── alarm_rules.py              # Alarm eskalasyonu ve yanıt süresi
+├── api_docs.py                 # OpenAPI tanımı ve Swagger sayfası
 ├── clinical.py                 # Saatlik kaydın ortak yolu (elle giriş ve FHIR)
 ├── fhir.py                     # HL7 FHIR R4 → uygulama ölçümleri
 ├── monitoring.py               # Model izleme: dağılım kayması, gerçek başarı
