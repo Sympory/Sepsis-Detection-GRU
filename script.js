@@ -128,6 +128,7 @@ async function api(path, options = {}) {
     if (!r.ok || d.success === false) {
         const err = new Error(d.error || `İstek başarısız (${r.status})`);
         err.details = d.details;
+        err.rejected = d.rejected;
         err.status = r.status;
         throw err;
     }
@@ -583,8 +584,33 @@ async function openPatient(id, opts = {}) {
     }
 }
 
+async function importFhir(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file || !currentPatientId) return;
+    const patientPk = currentPatientId;
+    try {
+        let payload;
+        try { payload = JSON.parse(await file.text()); } catch (e) { throw new Error('Dosya geçerli bir JSON değil'); }
+        const d = await api(`/api/patients/${patientPk}/fhir`, { method: 'POST', body: payload });
+        showToast(`${d.message}${d.rejected.length ? ` · ${d.rejected.length} ölçüm alınmadı: ${rejectedText(d.rejected)}` : ''}`, d.rejected.length ? 'warning' : 'success');
+        loadPatients();
+        loadAlarms();
+        openPatient(patientPk, { keepScroll: true });
+    } catch (e) {
+        showToast(errorText(e) + (e.rejected ? `: ${rejectedText(e.rejected)}` : ''), 'error');
+    }
+}
+
+function rejectedText(list) {
+    return list.slice(0, 3).map(r => `${r.item} — ${r.reason}`).join('; ') + (list.length > 3 ? '…' : '');
+}
+
 function renderPatientActions(discharged) {
     const parts = ['<button class="btn btn-ghost" onclick="switchView(\'patients\')">← Liste</button>'];
+    if (can('observations.create') && !discharged) {
+        parts.push('<label class="btn btn-ghost" title="HL7 FHIR R4 Bundle (JSON)">FHIR dosyası yükle<input type="file" accept=".json,application/json,application/fhir+json" onchange="importFhir(this)" class="visually-hidden"></label>');
+    }
     if (can('patients.discharge')) {
         parts.push(discharged
             ? '<button class="btn btn-ghost" onclick="readmitPatient()">Yeniden kabul et</button>'

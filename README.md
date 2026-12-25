@@ -459,6 +459,17 @@ Modelin başka bir hastanede zayıflayabildiği ölçüldüğü için canlı kul
 
 Referans `scripts/girdi_referansi.py` ile yalnızca eğitim hastalarından üretilir.
 
+### FHIR ile veri alma
+
+Hastane sistemlerinden **HL7 FHIR R4** `Observation` / `Bundle` alınabilir (`fhir.py`; hasta sayfasında "FHIR dosyası yükle"
+ya da `POST /api/patients/<id>/fhir`). LOINC kodu tanınan 23 değişken alınır, birimler çevrilir (°F, µmol/L, g/L, kPa…), ölçüm zamanı
+yatıştan bu yana geçen YBÜ saatine dönüştürülür. Her saat elle girişle aynı tahmin, alarm ve denetim yolundan geçer; aynı
+saatte elle girilmiş diğer değerler korunur.
+
+Belirsiz veri sessizce alınmaz: tanınmayan kod veya birim, saat dilimsiz zaman, "<5" gibi sınır değerleri ve kesinleşmemiş
+sonuçlar nedeniyle birlikte reddedilir; pakette başka bir hastaya ait ölçüm varsa hiçbiri alınmaz.
+Örnek dosya: `docs/ornek_fhir_bundle.json` (protokol numarası `DEMO-FHIR` olan bir hasta için; ölçümler yatıştan sonra olmalı).
+
 ### Vardiya devri
 
 **Vardiya devri** ekranı, seçilen vardiyada yatan her hasta için riskin nereden nereye geldiğini, kimin hangi saatte değer
@@ -501,6 +512,7 @@ Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; paran
 | GET, PUT | `/api/shifts` | Vardiya saatleri (değiştirme: yönetici) |
 | GET | `/api/admin/alarm-stats?days=30` | Alarm yanıt süresi ve eskalasyon toplamları |
 | GET | `/api/admin/model-monitoring?days=30` | Dağılım kayması ve taburcu sonuçlarıyla gerçek başarı |
+| POST | `/api/patients/<id>/fhir` | FHIR R4 Bundle/Observation içe aktarma |
 | GET | `/api/events` | Canlı alarm akışı (Server-Sent Events): alarm açılınca ve onaylanınca anında iletilir |
 | GET/POST/PATCH | `/api/users` | Kullanıcı yönetimi (yönetici) |
 | GET | `/api/audit-logs` | Denetim kayıtları, filtreli (yönetici) |
@@ -566,6 +578,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_utility.py` | Vektörel Utility hesabının resmi tanımla birebir aynı olması |
 | `tests/test_alarm_rules.py` | 30 dakika kuralı, tek kez eskalasyon, yanıt süresi hesabı, istatistikte kimlik olmaması |
 | `tests/test_monitoring.py` | PSI hesabı, az veride sonuç vermeme, yakalama ve yanlış alarm sayımı |
+| `tests/test_fhir.py` | LOINC ve birim çevirisi, YBÜ saati, hatalı ya da başka hastaya ait verinin reddi, elle girilen değerlerin korunması |
 | `tests/test_shifts.py` | Vardiya sınırları ve gece yarısı, boşluk/çakışma denetimi, girişlerin doğru vardiya ve kişiye yazılması |
 | `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
@@ -721,6 +734,8 @@ Ayrıntılar: [docs/PROJE_PLANI_6_HAFTA.md](docs/PROJE_PLANI_6_HAFTA.md) · Mima
 ├── app.py                      # Uygulamayı kurar ve başlatır
 ├── routes/                     # HTTP uçları (Blueprint): auth, patients, alarms, admin, system
 ├── alarm_rules.py              # Alarm eskalasyonu ve yanıt süresi
+├── clinical.py                 # Saatlik kaydın ortak yolu (elle giriş ve FHIR)
+├── fhir.py                     # HL7 FHIR R4 → uygulama ölçümleri
 ├── monitoring.py               # Model izleme: dağılım kayması, gerçek başarı
 ├── notifications.py            # Anlık alarm akışı (SSE)
 ├── shifts.py                   # Vardiya saatleri ve vardiya devri
