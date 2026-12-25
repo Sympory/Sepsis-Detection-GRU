@@ -2,6 +2,7 @@
 
 from flask import Blueprint, g, request
 
+import alarm_rules
 import db
 from security import require
 from web import audit, fail, ok
@@ -15,12 +16,14 @@ def list_alarms():
     status = request.args.get('status', 'open')
     if status not in ('open', 'acknowledged', 'all'):
         return fail('Geçersiz durum filtresi')
+    alarm_rules.escalate_overdue(g.db)
     return ok({'alarms': db.list_alarms(g.db, status)})
 
 
 @bp.route('/api/alarms/<int:alarm_id>/acknowledge', methods=['POST'])
 @require('alarms.acknowledge')
 def acknowledge_alarm(alarm_id):
+    alarm_rules.escalate_overdue(g.db)      # geç onaylanan alarm, kimse bağlı değilken de eskale sayılsın
     alarm = g.db.execute('SELECT * FROM alarms WHERE id = ?', (alarm_id,)).fetchone()
     if not alarm:
         return fail('Alarm bulunamadı', 404)

@@ -26,7 +26,7 @@ from datetime import datetime
 
 from config import DB_PATH as DEFAULT_DB_PATH
 
-SCHEMA_VERSION = 4   # 1: hourly_data (JSON) · 2: normalize şema · 3: + outcomes · 4: + shifts
+SCHEMA_VERSION = 5   # 1: hourly_data (JSON) · 2: normalize şema · 3: + outcomes · 4: + shifts · 5: + alarms.escalated_at
 DB_PATH = DEFAULT_DB_PATH
 
 DEFAULT_SHIFTS = [('Gündüz', '08:00', '16:00'), ('Akşam', '16:00', '00:00'), ('Gece', '00:00', '08:00')]
@@ -136,7 +136,8 @@ CREATE TABLE IF NOT EXISTS alarms (
     created_at       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
     acknowledged_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
     acknowledged_at  TEXT,
-    note             TEXT
+    note             TEXT,
+    escalated_at     TEXT                              -- süresinde onaylanmadıysa (alarm_rules.py)
 );
 CREATE INDEX IF NOT EXISTS idx_alarms_open ON alarms(status, patient_id);
 
@@ -217,6 +218,8 @@ def init_database():
     conn = connect()
     conn.execute('PRAGMA journal_mode = WAL')
     conn.executescript(SCHEMA)
+    if 'escalated_at' not in _columns(conn, 'alarms'):                       # v4 → v5
+        conn.execute('ALTER TABLE alarms ADD COLUMN escalated_at TEXT')
     if not conn.execute('SELECT 1 FROM shifts LIMIT 1').fetchone():
         conn.executemany('INSERT INTO shifts (name, start_time, end_time, position) VALUES (?, ?, ?, ?)',
                          [(*s, i) for i, s in enumerate(DEFAULT_SHIFTS)])
@@ -507,7 +510,7 @@ def list_alarms(conn, status='open'):
            LEFT JOIN observations o ON o.id = a.observation_id
            LEFT JOIN users u ON u.id = a.acknowledged_by
            WHERE (? = 'all' OR a.status = ?)
-           ORDER BY a.created_at DESC LIMIT 200''', (status, status)).fetchall()
+           ORDER BY (a.status = 'open' AND a.escalated_at IS NOT NULL) DESC, a.created_at DESC LIMIT 200''', (status, status)).fetchall()
     return [dict(r) for r in rows]
 
 
