@@ -566,7 +566,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .public-demo-banner { margin: 12px 24px 0; }
 
 /* ---------- Vardiya devri ---------- */
-#handover-body { display: flex; flex-direction: column; gap: 20px; }
+.stack, #handover-body { display: flex; flex-direction: column; gap: 20px; }
 .handover-table td { vertical-align: top; }
 .handover-list { list-style: none; display: grid; gap: 4px; font-size: 13px; }
 .handover-list em { color: var(--text-3); font-style: normal; }

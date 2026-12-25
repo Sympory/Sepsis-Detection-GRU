@@ -13,11 +13,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'build', 'hf_space')
 
 APP_FILES = ['app.py', *(f'routes/{m}.py' for m in ('__init__', 'auth', 'patients', 'alarms', 'admin', 'system')),
-             'config.py', 'db.py', 'security.py', 'alarm_rules.py', 'notifications.py', 'shifts.py', 'web.py',
+             'config.py', 'db.py', 'security.py', 'alarm_rules.py', 'monitoring.py', 'notifications.py', 'shifts.py', 'web.py',
              'ml_service.py', 'features.py', 'features_v4.py',
              'gbm_numpy.py', 'explain.py', 'reliability.py', 'olcek.py',
              'index.html', 'login.html', 'script.js', 'login.js', 'style.css']
-MODEL_FILES = ['score_map.json', 'model_card.json', 'mlp.keras', 'trees.json', 'scaler.pkl', 'calibrator.pkl', 'reliability_stats.json',
+MODEL_FILES = ['input_reference.json', 'score_map.json',
+               'model_card.json', 'mlp.keras', 'trees.json', 'scaler.pkl', 'calibrator.pkl', 'reliability_stats.json',
                'clinical_comparison.json', 'cross_validation.json', 'hastane_arasi_test.json', 'hasta_bazli_test.json']
 DEPLOY_FILES = ['Dockerfile', 'requirements.txt', 'space_start.py', 'README.md']
 
