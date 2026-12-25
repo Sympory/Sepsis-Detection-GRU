@@ -1,20 +1,24 @@
 """Hasta uçları: kabul, saatlik veri ve tahmin, taburcu, sonuç etiketi, geçmiş."""
 
 import sqlite3
+from datetime import datetime
 
 from flask import Blueprint, g, request
 
 import alarm_rules
+import clinical
 import db
+import fhir
 import ml_service as ml
-from config import FEATURE_SET, MODEL_INFO, OPTIMAL_THRESHOLD
+import security
+from config import OPTIMAL_THRESHOLD
 from reliability import normalize_inputs
 from security import require
 from web import audit, fail, ok
 
 bp = Blueprint('patients', __name__)
 
-MODEL_VERSION = f"{FEATURE_SET} · {MODEL_INFO.get('version', '')}"
+MAX_IMPORT_HOURS = 72     # tek FHIR paketinde işlenecek en fazla saat (her saat için tahmin hesaplanır)
 
 
 @bp.route('/api/patients', methods=['GET'])
@@ -111,25 +115,7 @@ def add_hourly_data(patient_pk):
     if patient['status'] != 'active':
         return fail('Taburcu edilmiş hastaya veri girilemez')
 
-    demographics = {}
-    if patient['gender']:
-        demographics['Gender'] = 1 if patient['gender'] == 'Male' else 0
-    if patient['age'] is not None:
-        demographics['Age'] = patient['age']
-    previous = [(o['hour'], o['vital_signs']) for o in db.get_observations(g.db, patient_pk, before_hour=hour)]
-
-    result = ml.assess(previous, hour, vital_signs, demographics, notes)
-    obs_id, old_values = db.save_observation(g.db, patient_pk, hour, vital_signs, g.user, result, MODEL_VERSION)
-    alarm_id = db.raise_alarm_if_needed(g.db, patient_pk, obs_id, result)
-
-    audit('observation.update' if old_values is not None else 'observation.create',
-          resource_type='observation', resource_id=obs_id, patient_id=patient_pk,
-          details={'hour': hour, 'values': vital_signs, 'old_values': old_values,
-                   'risk_level': result['risk_level'], 'score': round(result['prediction'], 4),
-                   'reliability': result['assessment']['score']})
-    if alarm_id:
-        db.audit(g.db, None, 'alarm.raised', resource_type='alarm', resource_id=alarm_id, patient_id=patient_pk,
-                 details={'risk_level': result['risk_level'], 'hour': hour})
+    result, alarm_id, old_values = clinical.record_hour(g.db, g.user, patient, hour, vital_signs, notes, ip=security.client_ip())
     g.db.commit()
 
     return ok({'hour': hour, 'prediction': result['prediction'], 'risk_level': result['risk_level'],
@@ -137,6 +123,60 @@ def add_hourly_data(patient_pk):
                'threshold': OPTIMAL_THRESHOLD, 'reliability': result['assessment'],
                'alarm_raised': bool(alarm_id), 'overwritten': old_values is not None,
                'message': 'Veri kaydedildi'}, 201)
+
+
+def _admission(patient):
+    for value in (patient['admission_time'], patient['created_at']):
+        try:
+            at = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        except ValueError:
+            continue
+        return at.astimezone().replace(tzinfo=None) if at.tzinfo else at
+    return None
+
+
+def _range_error(name, value):
+    valid, errors = ml.validate_vital_signs({name: value})
+    return None if valid else errors[0]
+
+
+@bp.route('/api/patients/<int:patient_pk>/fhir', methods=['POST'])
+@require('observations.create')
+def import_fhir(patient_pk):
+    """FHIR R4 Bundle/Observation içe aktarır; her saat elle girişle aynı tahmin ve alarm yolundan geçer."""
+    if not ml.is_ready():
+        return fail('Model yüklenmedi', 503)
+    patient = db.get_patient(g.db, patient_pk)
+    if not patient:
+        return fail('Hasta bulunamadı', 404)
+    if patient['status'] != 'active':
+        return fail('Taburcu edilmiş hastaya veri girilemez')
+    admitted = _admission(patient)
+    if not admitted:
+        return fail('Hastanın yatış zamanı okunamadı; ölçümlerin YBÜ saati hesaplanamıyor')
+    try:
+        hours, rejected = fhir.parse(request.get_json(silent=True, force=True), patient['patient_id'], admitted,
+                                     datetime.now(), _range_error)
+    except fhir.FhirError as e:
+        return fail(str(e))
+    if not hours:
+        return fail('Alınabilecek ölçüm bulunamadı', rejected=rejected)
+    if len(hours) > MAX_IMPORT_HOURS or max(hours) > ml.MAX_HOUR:
+        return fail(f'Tek pakette en fazla {MAX_IMPORT_HOURS} saat ve en geç {ml.MAX_HOUR}. YBÜ saati alınır')
+
+    existing = {o['hour']: o['vital_signs'] for o in db.get_observations(g.db, patient_pk)}
+    imported, alarm = [], False
+    for hour, values in hours.items():
+        merged = {**existing.get(hour, {}), **values}         # elle girilmiş diğer değerler korunur
+        if {'SBP', 'DBP'} & set(values) and 'MAP' not in values and {'SBP', 'DBP'} <= set(merged):
+            merged.pop('MAP', None)                            # eski tansiyondan hesaplanan MAP yenilensin
+        merged, notes = normalize_inputs(merged)
+        result, alarm_id, _ = clinical.record_hour(g.db, g.user, patient, hour, merged, notes, ip=security.client_ip(), source='fhir')
+        alarm = alarm or bool(alarm_id)
+        imported.append({'hour': hour, 'values': len(values), 'risk_level': result['risk_level'], 'prediction': result['prediction']})
+    g.db.commit()
+    return ok({'hours': imported, 'rejected': rejected, 'alarm_raised': alarm,
+               'message': f'{len(imported)} saatlik veri alındı'}, 201)
 
 
 def _parse_outcome(data, patient_pk):

@@ -32,7 +32,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "config", "db", "security", "ml_service", "features", "features_v4", "features_v5",
-                     "routes", "alarm_rules", "monitoring", "notifications", "shifts", "web", "gbm_numpy", "explain", "reliability", "olcek", "lab", "deney", "train_hybrid", "train_v3",
+                     "routes", "alarm_rules", "clinical", "fhir", "monitoring", "notifications", "shifts", "web", "gbm_numpy", "explain", "reliability", "olcek", "lab", "deney", "train_hybrid", "train_v3",
                      "fit_calibration", "evaluate_clinical", "demo_hastalari", "conftest"]
 
 [tool.ruff.format]
