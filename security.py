@@ -240,5 +240,6 @@ def require(permission):
                                 'error': f'Bu işlem için yetkiniz yok ({ROLE_LABELS.get(user["role"])})'}), 403
             g.user = user
             return fn(*args, **kwargs)
+        wrapper.permission = permission      # API belgesi gereken yetkiyi buradan okur
         return wrapper
     return decorator
