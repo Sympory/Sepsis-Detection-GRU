@@ -172,9 +172,9 @@ def import_fhir(patient_pk):
             merged.pop('MAP', None)                            # eski tansiyondan hesaplanan MAP yenilensin
         merged, notes = normalize_inputs(merged)
         result, alarm_id, _ = clinical.record_hour(g.db, g.user, patient, hour, merged, notes, ip=security.client_ip(), source='fhir')
+        g.db.commit()            # her saat ayrı: uzun pakette yazma kilidi tutulmaz, diğer kullanıcılar beklemez
         alarm = alarm or bool(alarm_id)
         imported.append({'hour': hour, 'values': len(values), 'risk_level': result['risk_level'], 'prediction': result['prediction']})
-    g.db.commit()
     return ok({'hours': imported, 'rejected': rejected, 'alarm_raised': alarm,
                'message': f'{len(imported)} saatlik veri alındı'}, 201)
 

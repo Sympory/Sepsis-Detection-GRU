@@ -592,6 +592,7 @@ async function importFhir(input) {
     try {
         let payload;
         try { payload = JSON.parse(await file.text()); } catch (e) { throw new Error('Dosya geçerli bir JSON değil'); }
+        showToast('FHIR verisi alınıyor; her saat için tahmin hesaplanıyor…');
         const d = await api(`/api/patients/${patientPk}/fhir`, { method: 'POST', body: payload });
         showToast(`${d.message}${d.rejected.length ? ` · ${d.rejected.length} ölçüm alınmadı: ${rejectedText(d.rejected)}` : ''}`, d.rejected.length ? 'warning' : 'success');
         loadPatients();

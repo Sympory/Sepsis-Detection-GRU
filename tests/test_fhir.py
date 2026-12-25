@@ -152,6 +152,29 @@ def test_import_creates_hours_prediction_and_alarm(model_loaded, clients, patien
 
 
 @pytest_model
+def test_import_does_not_block_other_writers(model_loaded, clients, patient, fresh_db, monkeypatch):
+    """Tahmin hesaplanırken veritabanı kilitli kalmamalı; uzun pakette diğer kullanıcılar kayıt yapabilmeli."""
+    import ml_service
+    base, payload = live_bundle()
+    conn = fresh_db.connect()
+    conn.execute('UPDATE patients SET admission_time = ? WHERE id = ?', (base.strftime('%Y-%m-%d %H:%M:%S'), patient))
+    conn.commit()
+    conn.execute('PRAGMA busy_timeout = 0')
+    real, writes = ml_service.assess, []
+
+    def assess(*args, **kwargs):
+        conn.execute('UPDATE patients SET name = name WHERE id = ?', (patient,))      # kilitliyse hata verir
+        conn.commit()
+        writes.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ml_service, 'assess', assess)
+    assert clients['nurse'].post(f'/api/patients/{patient}/fhir', json=payload).status_code == 201
+    assert len(writes) == 2
+    conn.close()
+
+
+@pytest_model
 def test_import_merges_with_manual_values(model_loaded, clients, patient, fresh_db):
     """Aynı saatte elle girilmiş değer silinmemeli; tansiyon değişince MAP yeniden hesaplanmalı."""
     nurse = clients['nurse']
