@@ -247,7 +247,7 @@ function switchView(name) {
     window.scrollTo({ top: 0 });
     if (name === 'users') loadUsers();
     if (name === 'audit') loadAudit();
-    if (name === 'quality') loadAlarmStats();
+    if (name === 'quality') { loadAlarmStats(); loadMonitoring(); }
     if (name === 'database') loadDatabase();
     if (name === 'alerts') loadAlarms();
     if (name === 'handover') loadHandover();
@@ -1524,6 +1524,59 @@ async function loadAlarmStats(days = 30) {
     } catch (e) {
         body.innerHTML = `<div class="card"><div class="empty"><p>${escapeHtml(errorText(e))}</p></div></div>`;
     }
+}
+
+const DRIFT_LABELS = {
+    ok: ['very-low', 'Eğitime benzer'], moderate: ['moderate', 'Orta kayma'],
+    high: ['high', 'Belirgin kayma'], insufficient: ['none', 'Yetersiz veri'],
+};
+
+async function loadMonitoring() {
+    if (!can('stats.view')) return;
+    const body = document.getElementById('monitoring-body');
+    try {
+        const { drift, performance: perf } = await api('/api/admin/model-monitoring');
+        body.innerHTML = renderPerformance(perf) + renderDrift(drift);
+    } catch (e) {
+        body.innerHTML = `<div class="card"><div class="empty"><p>${escapeHtml(errorText(e))}</p></div></div>`;
+    }
+}
+
+function renderPerformance(p) {
+    const row = (label, g, expected, better) => `
+        <tr><td>${label}</td><td class="num">${g.alerted} / ${g.patients}</td>
+            <td class="num">${g.rate === null ? `<span class="muted">en az ${p.min_patients} hasta gerekli</span>` : pct(g.rate, 0)}</td>
+            <td class="num">${pct(expected, 0)}</td><td class="muted small">${better}</td></tr>`;
+    return `
+        <div class="card">
+            <div class="card-head"><h2>Gerçek hastalarda başarı</h2><span class="legend-note">Taburcuda işaretlenen sonuçlara göre</span></div>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th></th><th>Alarm alan / hasta</th><th>Oran</th><th>Test verisinde</th><th></th></tr></thead>
+                <tbody>${row('Sepsis: başlangıçtan önce uyarı', p.sepsis, p.expected.sensitivity, 'yüksek olması iyi')}
+                       ${row('Sepsis değil: yanlış alarm', p.no_sepsis, p.expected.false_alarm, 'düşük olması iyi')}</tbody>
+            </table></div>
+        </div>`;
+}
+
+function renderDrift(d) {
+    if (!d.available) return '';
+    const rows = d.variables.map(v => {
+        const [cls, label] = DRIFT_LABELS[v.status];
+        const f = FIELD_BY_ID[v.variable];
+        return `<tr><td>${escapeHtml(f ? f.label : v.variable)}</td><td><span class="badge ${cls}">${label}</span></td>
+            <td class="num">${v.psi === null ? '—' : v.psi.toFixed(2)}</td><td class="num">${v.n}</td>
+            <td class="num">${fmtNum(v.median)} <span class="muted">(${fmtNum(v.expected_median)})</span></td>
+            <td class="num">${pct(v.measured_share, 0)} <span class="muted">(${pct(v.expected_share, 0)})</span></td></tr>`;
+    }).join('');
+    return `
+        <div class="card">
+            <div class="card-head"><h2>Girilen değerler eğitim verisine benziyor mu?</h2>
+                <span class="legend-note">Son ${d.days} gün · ${d.evaluated} değişken değerlendirildi${d.alerts ? ` · ${d.alerts} belirgin kayma` : ''}</span></div>
+            ${rows ? `<div class="table-wrap"><table class="table">
+                <thead><tr><th>Değişken</th><th>Durum</th><th>PSI</th><th>Ölçüm</th><th>Ortanca (eğitim)</th><th>Ölçülme sıklığı (eğitim)</th></tr></thead>
+                <tbody>${rows}</tbody></table></div>` : '<div class="empty"><p>Bu dönemde değer girilmedi.</p></div>'}
+            <div class="prose"><p>PSI, girilen değerlerin dağılımının eğitim verisinden ne kadar uzaklaştığını ölçer: 0,10 altı benzer, 0,25 ve üstü belirgin kayma. En az ${d.min_values} ölçüm ve ${d.min_patients} hasta yoksa değerlendirme yapılmaz. Belirgin kayma varsa modelin bu birimde doğrulanması gerekir.</p></div>
+        </div>`;
 }
 
 // ===================== ADMIN: DATABASE =====================

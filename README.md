@@ -447,6 +447,18 @@ Açık alarm **30 dakika** içinde onaylanmazsa (`SEPSIS_ESCALATION_MINUTES` ile
 sayfasında ortanca ve ortalama yanıt süresini, süresinde onaylanan oranı ve eskale olan sayıyı görür; hasta ya da personel
 bilgisi gösterilmez.
 
+### Model izleme
+
+Modelin başka bir hastanede zayıflayabildiği ölçüldüğü için canlı kullanım da izlenir (`monitoring.py`, **Göstergeler** sayfası):
+
+- **Dağılım kayması:** girilen değerler PSI ile eğitim verisiyle karşılaştırılır. En az 200 ölçüm ve 20 hasta yoksa sonuç
+  verilmez. Doğrulama: aynı veriden 100 hastalık rastgele örneklerde yanlış uyarı **%0,5**; yalnızca hastane A'ya göre
+  bakıldığında hastane B'nin farklı ölçtüğü 6 değişken (SaO2, baz açığı, FiO2, bilirubin, HCO3, kalsiyum) yakalandı.
+- **Gerçek başarı:** taburcu sonuçlarına göre başlangıçtan önce uyarılan sepsis hastası ve yanlış alarm oranı; her grupta en
+  az 20 hasta birikene kadar yalnızca sayılar.
+
+Referans `scripts/girdi_referansi.py` ile yalnızca eğitim hastalarından üretilir.
+
 ### Vardiya devri
 
 **Vardiya devri** ekranı, seçilen vardiyada yatan her hasta için riskin nereden nereye geldiğini, kimin hangi saatte değer
@@ -488,6 +500,7 @@ Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; paran
 | GET | `/api/shifts/handover?date=&shift=` | Vardiya devri özeti (parametresiz: şu anki vardiya) |
 | GET, PUT | `/api/shifts` | Vardiya saatleri (değiştirme: yönetici) |
 | GET | `/api/admin/alarm-stats?days=30` | Alarm yanıt süresi ve eskalasyon toplamları |
+| GET | `/api/admin/model-monitoring?days=30` | Dağılım kayması ve taburcu sonuçlarıyla gerçek başarı |
 | GET | `/api/events` | Canlı alarm akışı (Server-Sent Events): alarm açılınca ve onaylanınca anında iletilir |
 | GET/POST/PATCH | `/api/users` | Kullanıcı yönetimi (yönetici) |
 | GET | `/api/audit-logs` | Denetim kayıtları, filtreli (yönetici) |
@@ -552,6 +565,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_gbm_numpy.py` | NumPy ağaç değerlendiricisinde eksik değer kuralları, açıklama katkılarının toplamı = skor |
 | `tests/test_utility.py` | Vektörel Utility hesabının resmi tanımla birebir aynı olması |
 | `tests/test_alarm_rules.py` | 30 dakika kuralı, tek kez eskalasyon, yanıt süresi hesabı, istatistikte kimlik olmaması |
+| `tests/test_monitoring.py` | PSI hesabı, az veride sonuç vermeme, yakalama ve yanlış alarm sayımı |
 | `tests/test_shifts.py` | Vardiya sınırları ve gece yarısı, boşluk/çakışma denetimi, girişlerin doğru vardiya ve kişiye yazılması |
 | `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
@@ -707,6 +721,7 @@ Ayrıntılar: [docs/PROJE_PLANI_6_HAFTA.md](docs/PROJE_PLANI_6_HAFTA.md) · Mima
 ├── app.py                      # Uygulamayı kurar ve başlatır
 ├── routes/                     # HTTP uçları (Blueprint): auth, patients, alarms, admin, system
 ├── alarm_rules.py              # Alarm eskalasyonu ve yanıt süresi
+├── monitoring.py               # Model izleme: dağılım kayması, gerçek başarı
 ├── notifications.py            # Anlık alarm akışı (SSE)
 ├── shifts.py                   # Vardiya saatleri ve vardiya devri
 ├── web.py                      # Ortak cevap ve denetim yardımcıları
