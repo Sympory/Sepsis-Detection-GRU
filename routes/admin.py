@@ -10,6 +10,7 @@ from flask import Blueprint, Response, g, request
 
 import alarm_rules
 import db
+import monitoring
 import security
 from security import require
 from web import audit, fail, ok
@@ -141,6 +142,16 @@ def alarm_stats():
         return fail('days 1–365 arasında olmalı')
     alarm_rules.escalate_overdue(g.db)
     return ok(alarm_rules.response_stats(g.db, int(days)))
+
+
+@bp.route('/api/admin/model-monitoring')
+@require('stats.view')
+def model_monitoring():
+    """Girilen değerlerin eğitim verisine göre kayması ve taburcu sonuçlarıyla gerçek başarı (?days=1–365)."""
+    days = request.args.get('days', '30')
+    if not days.isdecimal() or not 1 <= int(days) <= 365:
+        return fail('days 1–365 arasında olmalı')
+    return ok({'drift': monitoring.drift(g.db, int(days)), 'performance': monitoring.outcome_performance(g.db)})
 
 
 @bp.route('/api/admin/dataset.csv')
