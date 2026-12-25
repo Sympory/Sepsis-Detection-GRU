@@ -204,5 +204,6 @@ def test_sample_file_matches_supported_codes():
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'docs', 'ornek_fhir_bundle.json')
     with open(path, encoding='utf-8') as f:
         payload = json.load(f)
-    hours, rejected = fhir.parse(payload, 'DEMO-FHIR', datetime(2026, 12, 24, 8), datetime(2026, 12, 26), lambda n, v: None)
+    admitted = fhir.parse_time('2026-12-24T08:00:00+03:00')      # sunucunun saat diliminden bağımsız
+    hours, rejected = fhir.parse(payload, 'DEMO-FHIR', admitted, admitted + timedelta(days=2), lambda n, v: None)
     assert not rejected and len(hours) == 3
