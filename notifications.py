@@ -17,12 +17,13 @@ import time
 
 from flask import Blueprint, Response, g, request
 
+import alarm_rules
 import db
 import security
 
 bp = Blueprint('notifications', __name__)
 
-EVENT_TYPES = ('alarm.raised', 'alarm.acknowledge')
+EVENT_TYPES = ('alarm.raised', 'alarm.escalated', 'alarm.acknowledge')
 POLL_SECONDS = 2          # yeni olay var mı (tek indeksli sorgu)
 HEARTBEAT_SECONDS = 15    # boş satır: kopan bağlantı fark edilsin, vekil sunucular bağlantıyı kesmesin
 MAX_STREAM_SECONDS = 600  # sonra kapanır; tarayıcı kendiliğinden yeniden bağlanır
@@ -67,6 +68,7 @@ def event_stream(token, last_id=None):
             if not security.session_is_valid(conn, token):
                 yield format_event('session-ended', {})
                 return
+            alarm_rules.escalate_overdue(conn)
             events = events_after(conn, last_id)
             for e in events:
                 last_id = e['id']

@@ -292,6 +292,7 @@ Her istek oturum ve rol kontrolünden geçer. Rol bazlı yetkiler `security.py �
 | Taburcu / yeniden kabul (arşiv), sepsis sonucunu işaretleme | — | ✓ | — |
 | Vardiya devri özeti | ✓ | ✓ | — |
 | Vardiya saatlerini ayarlama | — | — | ✓ |
+| Alarm ve model göstergeleri (yalnızca toplamlar) | — | — | ✓ |
 | Kalıcı silme | — | — | ✓ |
 | Kullanıcı ekleme, rol değiştirme, kilit açma, şifre sıfırlama | — | — | ✓ |
 | Tüm denetim kayıtları, veritabanı paneli, veri seti dışa aktarma | — | — | ✓ |
@@ -309,7 +310,7 @@ kullanıcı, rol, IP ve ilgili hasta tutulur. Kayıtlar **SQL tetikleyicileriyle
 
 ## 🗄️ Veritabanı (SQLite, normalize)
 
-Şema **10 tablo ve 1 görünümden** oluşur (`db.py`, şema sürümü 4). Aşağıdaki diyagram tabloları, anahtarları ve
+Şema **10 tablo ve 1 görünümden** oluşur (`db.py`, şema sürümü 5). Aşağıdaki diyagram tabloları, anahtarları ve
 ilişkileri gösterir; `audit_logs.patient_id` bilerek yabancı anahtar değildir (hasta silinse de kayıt kalır).
 
 ```mermaid
@@ -389,6 +390,7 @@ erDiagram
         int acknowledged_by FK
         text acknowledged_at
         text note
+        text escalated_at
     }
     outcomes {
         int patient_id PK, FK
@@ -438,6 +440,13 @@ Dosya `data/train.csv` ile birleştirilip istenirse model yeniden eğitilebilir;
 
 ## 🌐 Web Uygulaması
 
+### Alarm eskalasyonu ve yanıt süresi
+
+Açık alarm **30 dakika** içinde onaylanmazsa (`SEPSIS_ESCALATION_MINUTES` ile değişir) bir kez "Eskale" işaretlenir, listede en
+üste çıkar, bütün doktorlara yeniden bildirilir ve denetim kaydına yazılır (`alarm_rules.py`). Yönetici **Göstergeler**
+sayfasında ortanca ve ortalama yanıt süresini, süresinde onaylanan oranı ve eskale olan sayıyı görür; hasta ya da personel
+bilgisi gösterilmez.
+
 ### Vardiya devri
 
 **Vardiya devri** ekranı, seçilen vardiyada yatan her hasta için riskin nereden nereye geldiğini, kimin hangi saatte değer
@@ -478,6 +487,7 @@ Tüm `/api/*` uçları (giriş ve sağlık kontrolü hariç) oturum ister; paran
 | POST | `/api/alarms/<id>/acknowledge` | Alarm onayı + klinik not (doktor) |
 | GET | `/api/shifts/handover?date=&shift=` | Vardiya devri özeti (parametresiz: şu anki vardiya) |
 | GET, PUT | `/api/shifts` | Vardiya saatleri (değiştirme: yönetici) |
+| GET | `/api/admin/alarm-stats?days=30` | Alarm yanıt süresi ve eskalasyon toplamları |
 | GET | `/api/events` | Canlı alarm akışı (Server-Sent Events): alarm açılınca ve onaylanınca anında iletilir |
 | GET/POST/PATCH | `/api/users` | Kullanıcı yönetimi (yönetici) |
 | GET | `/api/audit-logs` | Denetim kayıtları, filtreli (yönetici) |
@@ -541,6 +551,7 @@ bağımlılıklar `requirements-ci.txt`). Sayfanın başındaki rozet son çalı
 | `tests/test_features.py` | **Geleceğe bakmama** (sonraki saatler eklenince geçmiş özellikler değişmez), ileri doldurma, hastalar arası karışmama |
 | `tests/test_gbm_numpy.py` | NumPy ağaç değerlendiricisinde eksik değer kuralları, açıklama katkılarının toplamı = skor |
 | `tests/test_utility.py` | Vektörel Utility hesabının resmi tanımla birebir aynı olması |
+| `tests/test_alarm_rules.py` | 30 dakika kuralı, tek kez eskalasyon, yanıt süresi hesabı, istatistikte kimlik olmaması |
 | `tests/test_shifts.py` | Vardiya sınırları ve gece yarısı, boşluk/çakışma denetimi, girişlerin doğru vardiya ve kişiye yazılması |
 | `tests/test_notifications.py` | Canlı alarm akışı: kaçan olayın tek kez iletilmesi, yetki, oturum kapanınca akışın bitmesi |
 | `tests/test_api.py` | Boş form, yetersiz veri, septik > normal, alarm, açıklama, taburcu, anonim veri seti |
@@ -695,6 +706,7 @@ Ayrıntılar: [docs/PROJE_PLANI_6_HAFTA.md](docs/PROJE_PLANI_6_HAFTA.md) · Mima
 ├── sistem_kontrol.bat / .py    # Uçtan uca test
 ├── app.py                      # Uygulamayı kurar ve başlatır
 ├── routes/                     # HTTP uçları (Blueprint): auth, patients, alarms, admin, system
+├── alarm_rules.py              # Alarm eskalasyonu ve yanıt süresi
 ├── notifications.py            # Anlık alarm akışı (SSE)
 ├── shifts.py                   # Vardiya saatleri ve vardiya devri
 ├── web.py                      # Ortak cevap ve denetim yardımcıları

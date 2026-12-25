@@ -133,6 +133,10 @@ CLINICAL_OVERRIDES = {
 # ---------- VERİTABANI ----------
 DB_PATH = os.environ.get('SEPSIS_DB_PATH', os.path.join(PROJECT_ROOT, 'patients.db'))
 
+# ---------- ALARM ----------
+# Açık alarm bu süre içinde onaylanmazsa eskale edilir (dakika)
+ESCALATION_MINUTES = int(os.environ.get('SEPSIS_ESCALATION_MINUTES', '30'))
+
 # ---------- SUNUCU ----------
 HOST = os.environ.get('SEPSIS_HOST', '127.0.0.1')
 PORT = int(os.environ.get('SEPSIS_PORT', '5000'))

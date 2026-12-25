@@ -45,6 +45,7 @@ PERMISSIONS = {
     'shifts.manage':        {'admin'},
     'users.manage':         {'admin'},
     'audit.view':           {'admin'},
+    'stats.view':           {'admin'},   # yalnızca toplamlar; hasta ya da personel bilgisi içermez
 }
 
 # Sunum/geliştirme için hazır hesaplar. Gerçek kullanımda SEPSIS_DEMO_ACCOUNTS=0 ile kapatılır.

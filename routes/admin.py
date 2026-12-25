@@ -8,6 +8,7 @@ import sqlite3
 
 from flask import Blueprint, Response, g, request
 
+import alarm_rules
 import db
 import security
 from security import require
@@ -129,6 +130,17 @@ def audit_logs():
 def db_stats():
     return ok({'tables': db.stats(g.db), 'schema_version': db.SCHEMA_VERSION,
                'database': os.path.basename(db.DB_PATH), 'dataset': db.dataset_summary(g.db)})
+
+
+@bp.route('/api/admin/alarm-stats')
+@require('stats.view')
+def alarm_stats():
+    """Alarm yanıt süresi ve eskalasyon toplamları (?days=1–365, varsayılan 30)."""
+    days = request.args.get('days', '30')
+    if not days.isdecimal() or not 1 <= int(days) <= 365:
+        return fail('days 1–365 arasında olmalı')
+    alarm_rules.escalate_overdue(g.db)
+    return ok(alarm_rules.response_stats(g.db, int(days)))
 
 
 @bp.route('/api/admin/dataset.csv')

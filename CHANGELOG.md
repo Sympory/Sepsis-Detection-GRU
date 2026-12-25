@@ -9,6 +9,8 @@ kilometre taşlarında izlenir.
 v2.0.0'a giden çalışmalar.
 
 ### Eklendi
+- **Alarm eskalasyonu:** 30 dakika onaylanmayan alarm öne çıkar ve yeniden bildirilir; veritabanı şeması v5 (#7).
+- **Alarm yanıt süresi istatistikleri:** yönetici için, yalnızca toplamlar (#8).
 - **Anlık alarm bildirimi:** alarm açılınca ve onaylanınca açık ekranlara Server-Sent Events ile iletilir; isteğe bağlı
   masaüstü bildirimi (#9).
 - **Vardiya devri ekranı** ve yöneticinin ayarlayabildiği vardiya saatleri; veritabanı şeması v4 (#10).

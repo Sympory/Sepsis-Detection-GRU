@@ -4,6 +4,7 @@ import sqlite3
 
 from flask import Blueprint, g, request
 
+import alarm_rules
 import db
 import ml_service as ml
 from config import FEATURE_SET, MODEL_INFO, OPTIMAL_THRESHOLD
@@ -181,8 +182,8 @@ def discharge_patient(patient_pk):
     db.save_outcome(g.db, patient_pk, *outcome, g.user)
     closed = g.db.execute(
         "UPDATE alarms SET status = 'acknowledged', acknowledged_by = ?, acknowledged_at = ?, "
-        "note = 'Hasta taburcu edildi' WHERE patient_id = ? AND status = 'open'",
-        (g.user['id'], db.now(), patient_pk)).rowcount
+        "note = ? WHERE patient_id = ? AND status = 'open'",
+        (g.user['id'], db.now(), alarm_rules.DISCHARGE_NOTE, patient_pk)).rowcount
     audit('patient.discharge', resource_type='patient', resource_id=patient_pk, patient_id=patient_pk,
           details={'sepsis': outcome[0], 'onset_hour': outcome[1], 'note': outcome[2], 'closed_alarms': closed})
     g.db.commit()
